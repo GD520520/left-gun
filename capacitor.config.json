@@ -1,0 +1,13 @@
+{
+  "appId": "com.gd520520.leftgun",
+  "appName": "左轮对决",
+  "webDir": "www",
+  "server": {
+    "url": "https://gd520520.github.io/left-gun/",
+    "cleartext": false,
+    "allowNavigation": [
+      "gd520520.github.io",
+      "broker.emqx.io"
+    ]
+  }
+}
