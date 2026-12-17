@@ -11,8 +11,18 @@
     background: #0d0d12; color: #e8e8ee; min-height: 100vh;
     display: flex; justify-content: center; padding: 16px;
     -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
   }
-  .app { width: 100%; max-width: 460px; }
+  .app { width: 100%; max-width: 460px; position: relative; }
+  .app.shake { animation: shake 0.35s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-6px, 3px); }
+    40% { transform: translate(6px, -3px); }
+    60% { transform: translate(-4px, -2px); }
+    80% { transform: translate(4px, 2px); }
+  }
+
   h1 { font-size: 22px; text-align: center; margin-bottom: 16px; color: #ff6b6b; letter-spacing: 2px; }
   .card { background: #1a1a22; border: 1px solid #2a2a36; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
   .row { display: flex; gap: 8px; }
@@ -51,11 +61,41 @@
   .player-row.dead { opacity: .4; }
   .player-row .name { font-size: 14px; color: #d0d0e0; word-break: break-all; }
   .player-row .hp { font-size: 15px; letter-spacing: 1px; flex-shrink: 0; margin-left: 8px; }
+
+  /* 开枪提醒浮层 */
+  .shot-banner {
+    position: fixed; left: 50%; top: 42%;
+    transform: translate(-50%, -50%) scale(0.85);
+    padding: 14px 22px; border-radius: 14px;
+    font-size: 20px; font-weight: 800; text-align: center;
+    pointer-events: none; z-index: 9999;
+    opacity: 0; transition: opacity .15s ease, transform .15s ease;
+    white-space: nowrap;
+    max-width: 90vw;
+  }
+  .shot-banner.show {
+    opacity: 1; transform: translate(-50%, -50%) scale(1);
+  }
+  .shot-banner.live {
+    background: rgba(120, 18, 28, .95);
+    border: 2px solid #ff5d73;
+    color: #fff;
+    box-shadow: 0 0 40px rgba(255, 93, 115, .65);
+  }
+  .shot-banner.blank {
+    background: rgba(18, 45, 30, .92);
+    border: 2px solid #4ade80;
+    color: #b7ffd0;
+    box-shadow: 0 0 26px rgba(74, 222, 128, .35);
+  }
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" id="appWrap">
   <h1>🔫 左轮对决 · 5人</h1>
+
+  <!-- 开枪提醒 -->
+  <div id="shotBanner" class="shot-banner"></div>
 
   <!-- 大厅 -->
   <div id="lobby" class="card">
@@ -110,13 +150,12 @@
 <script>
 const $ = id => document.getElementById(id);
 
+// ========== 规则配置 ==========
 const CONFIG = {
-  START_HP: 3,
-  BULLET_COUNT: 6,
-  LIVE_COUNT: 2,
-  BLANK_COUNT: 4,
-  MAX_PLAYERS: 5,
-  MIN_PLAYERS: 2
+  START_HP: 3,        // 每人初始血量
+  BULLET_COUNT: 6,    // 弹巢容量
+  MAX_PLAYERS: 5,     // 最多人数
+  MIN_PLAYERS: 2      // 最少开始人数
 };
 
 let peerRole = null;
@@ -133,7 +172,101 @@ let heartbeatTimer = null;
 let offlineTimer = null;
 let joinedSuccessfully = false;
 let receivedHost = false;
+let lastHandledShotId = null;
 
+// ========== 音效 ==========
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+document.addEventListener('pointerdown', () => ensureAudio(), { passive: true });
+
+function playGunshot() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  const duration = 0.35;
+  const bufferSize = Math.floor(ctx.sampleRate * duration);
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2.2);
+  }
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(3200, now);
+  filter.frequency.exponentialRampToValueAtTime(400, now + 0.25);
+
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.setValueAtTime(0.001, now);
+  noiseGain.gain.exponentialRampToValueAtTime(1.0, now + 0.008);
+  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+  noise.connect(filter);
+  filter.connect(noiseGain);
+  noiseGain.connect(ctx.destination);
+  noise.start(now);
+
+  const osc = ctx.createOscillator();
+  const oscGain = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(180, now);
+  osc.frequency.exponentialRampToValueAtTime(38, now + 0.18);
+  oscGain.gain.setValueAtTime(0.001, now);
+  oscGain.gain.exponentialRampToValueAtTime(0.85, now + 0.01);
+  oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+  osc.connect(oscGain);
+  oscGain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.25);
+}
+
+function showShotBanner(text, isLive) {
+  const el = $('shotBanner');
+  el.textContent = text;
+  el.className = 'shot-banner ' + (isLive ? 'live' : 'blank') + ' show';
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => {
+    el.classList.remove('show');
+  }, 1100);
+}
+
+function triggerScreenShake() {
+  const wrap = $('appWrap');
+  wrap.classList.remove('shake');
+  void wrap.offsetWidth;
+  wrap.classList.add('shake');
+}
+
+function handleShotFeedback() {
+  if (!game || !game.lastShot) return;
+  const shot = game.lastShot;
+  if (shot.id === lastHandledShotId) return;
+  lastHandledShotId = shot.id;
+
+  if (shot.bullet === 'live') {
+    playGunshot();
+    triggerScreenShake();
+    showShotBanner(`💥 砰！${shot.shooter} 中弹`, true);
+    if (navigator.vibrate) navigator.vibrate([150, 60, 200]);
+  } else {
+    showShotBanner(`🌬️ 咔哒...空包`, false);
+    if (navigator.vibrate) navigator.vibrate(30);
+  }
+}
+
+// ========== 工具函数 ==========
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -147,11 +280,17 @@ function shuffle(a) {
   return a;
 }
 function newBullets() {
+  const total = CONFIG.BULLET_COUNT;
+  const liveCount = Math.floor(Math.random() * (total - 1)) + 1;
   const arr = [];
-  for (let i = 0; i < CONFIG.LIVE_COUNT; i++) arr.push('live');
-  for (let i = 0; i < CONFIG.BLANK_COUNT; i++) arr.push('blank');
-  while (arr.length < CONFIG.BULLET_COUNT) arr.push('blank');
+  for (let i = 0; i < liveCount; i++) arr.push('live');
+  for (let i = 0; i < total - liveCount; i++) arr.push('blank');
   return shuffle(arr);
+}
+function countBullets(bullets) {
+  let live = 0, blank = 0;
+  bullets.forEach(b => b === 'live' ? live++ : blank++);
+  return { live, blank };
 }
 function pushLog(text) {
   if (!game) return;
@@ -170,6 +309,7 @@ function nextAliveIndex(from) {
   return from;
 }
 
+// ========== MQTT ==========
 function loadMqttScript() {
   return new Promise((resolve, reject) => {
     const urls = [
@@ -221,6 +361,7 @@ function ensureMqtt() {
   return mqttReadyPromise;
 }
 
+// ========== 界面 ==========
 function showRoomUI() {
   $('lobby').classList.add('hidden');
   $('roomSection').classList.remove('hidden');
@@ -270,9 +411,11 @@ $('exitRoomBtn').onclick = () => {
   }
 };
 
+// ========== 创建 / 加入 ==========
 $('createBtn').onclick = async () => {
   myName = $('nameInput').value.trim();
   if (!myName) return alert('先输入名字');
+  ensureAudio();
 
   $('lobbyStatus').textContent = '正在连接联机服务器...';
   try {
@@ -288,6 +431,7 @@ $('createBtn').onclick = async () => {
     myIndex = 0;
     joinedSuccessfully = true;
     receivedHost = true;
+    lastHandledShotId = null;
 
     client.removeAllListeners('message');
     client.on('message', (t, payload) => {
@@ -319,6 +463,7 @@ $('joinBtn').onclick = async () => {
   const num = $('roomInput').value.trim();
   if (!myName) return alert('先输入名字');
   if (!/^\d{4}$/.test(num)) return alert('房间号是 4 位数字');
+  ensureAudio();
 
   $('lobbyStatus').textContent = '正在连接房间...';
   try {
@@ -332,6 +477,7 @@ $('joinBtn').onclick = async () => {
     game = null;
     joinedSuccessfully = false;
     receivedHost = false;
+    lastHandledShotId = null;
 
     client.removeAllListeners('message');
     client.on('message', (t, payload) => {
@@ -362,6 +508,7 @@ $('joinBtn').onclick = async () => {
   }
 };
 
+// ========== 房主消息处理 ==========
 function handleHostMessage(msg) {
   if (msg.fromHost) return;
 
@@ -439,6 +586,7 @@ function handleHostMessage(msg) {
   }
 }
 
+// ========== 玩家消息处理 ==========
 function handlePlayerMessage(msg) {
   if (msg.type === 'dissolve') {
     alert('房主已解散房间');
@@ -499,6 +647,7 @@ function cleanupPlayer() {
   myKey = null;
   joinedSuccessfully = false;
   receivedHost = false;
+  lastHandledShotId = null;
   resetToLobby();
 }
 
@@ -520,6 +669,7 @@ function broadcastState() {
   render();
 }
 
+// ========== 心跳 ==========
 function startTimers() {
   clearInterval(heartbeatTimer);
   clearInterval(offlineTimer);
@@ -566,25 +716,32 @@ function startTimers() {
   }
 }
 
+// ========== 开始游戏 ==========
 $('startBtn').onclick = () => {
   if (peerRole !== 'host') return;
+  ensureAudio();
   playersList.sort((a, b) => a.ts - b.ts);
   if (playersList.length < CONFIG.MIN_PLAYERS) {
     alert('至少需要 ' + CONFIG.MIN_PLAYERS + ' 名玩家');
     return;
   }
+  const bullets = newBullets();
+  const cnt = countBullets(bullets);
+  lastHandledShotId = null;
   game = {
     phase: 'playing',
     players: playersList.map(p => ({ key: p.key, name: p.name, hp: CONFIG.START_HP })),
     turn: 0,
-    bullets: newBullets(),
+    bullets,
     awaitingChoice: false,
     winner: null,
-    log: [`🎲 游戏开始！${playersList.length} 名玩家，每人 ${CONFIG.START_HP} 血，弹巢 ${CONFIG.BULLET_COUNT} 发（${CONFIG.LIVE_COUNT} 实弹 / ${CONFIG.BLANK_COUNT} 空包）`]
+    lastShot: null,
+    log: [`🎲 游戏开始！${playersList.length} 名玩家，每人 ${CONFIG.START_HP} 血，弹巢随机装填：${cnt.live} 实弹 / ${cnt.blank} 空包`]
   };
   broadcastState();
 };
 
+// ========== 处理动作 ==========
 function processAction(type, playerKey) {
   if (!game || game.phase !== 'playing') return;
   const cur = game.players[game.turn];
@@ -593,9 +750,13 @@ function processAction(type, playerKey) {
   if (type === 'shoot') {
     if (game.awaitingChoice) return;
     const bullet = game.bullets.shift();
+    const shotId = 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+
     if (bullet === 'live') {
       cur.hp--;
       pushLog(`💥 ${cur.name} 朝自己开了一枪 —— 实弹！扣 1 血`);
+      game.lastShot = { id: shotId, shooter: cur.name, shooterKey: cur.key, bullet: 'live' };
+
       if (cur.hp <= 0) {
         pushLog(`💀 ${cur.name} 被淘汰！`);
         if (aliveCount() <= 1) {
@@ -604,20 +765,40 @@ function processAction(type, playerKey) {
           game.winner = w ? w.name : '—';
           pushLog(`🏆 ${game.winner} 赢了！`);
           game.awaitingChoice = false;
+          if (game.bullets.length === 0) {
+            game.bullets = newBullets();
+            const c = countBullets(game.bullets);
+            pushLog(`🔁 弹巢打空，重新装填：${c.live} 实弹 / ${c.blank} 空包`);
+          }
           broadcastState();
           return;
         }
         game.turn = nextAliveIndex(game.turn);
         game.awaitingChoice = false;
-        broadcastState();
-        return;
+        pushLog(`➡️ 中弹后自动交给 ${game.players[game.turn].name}`);
+      } else {
+        // 中弹但没死：提示后自动交给下一位
+        game.turn = nextAliveIndex(game.turn);
+        game.awaitingChoice = false;
+        pushLog(`➡️ 中弹后自动交给 ${game.players[game.turn].name}`);
       }
+
+      if (game.bullets.length === 0) {
+        game.bullets = newBullets();
+        const c = countBullets(game.bullets);
+        pushLog(`🔁 弹巢打空，重新装填：${c.live} 实弹 / ${c.blank} 空包`);
+      }
+      broadcastState();
+      return;
     } else {
       pushLog(`🌬️ ${cur.name} 朝自己开了一枪 —— 空包`);
+      game.lastShot = { id: shotId, shooter: cur.name, shooterKey: cur.key, bullet: 'blank' };
     }
+
     if (game.bullets.length === 0) {
       game.bullets = newBullets();
-      pushLog(`🔁 弹巢打空，重新装填（${CONFIG.LIVE_COUNT} 实弹 / ${CONFIG.BLANK_COUNT} 空包）`);
+      const c = countBullets(game.bullets);
+      pushLog(`🔁 弹巢打空，重新装填：${c.live} 实弹 / ${c.blank} 空包`);
     }
     game.awaitingChoice = true;
     broadcastState();
@@ -646,29 +827,37 @@ function restartGame() {
     alert('在线玩家不足 2 人，无法重新开始');
     return;
   }
+  const bullets = newBullets();
+  const c = countBullets(bullets);
   game = {
     phase: 'playing',
     players: alive.map(p => ({ key: p.key, name: p.name, hp: CONFIG.START_HP })),
     turn: 0,
-    bullets: newBullets(),
+    bullets,
     awaitingChoice: false,
     winner: null,
-    log: [`🎲 新的一局开始！${alive.length} 名玩家，每人 ${CONFIG.START_HP} 血`]
+    lastShot: null,
+    log: [`🎲 新的一局开始！${alive.length} 名玩家，每人 ${CONFIG.START_HP} 血，弹巢随机装填：${c.live} 实弹 / ${c.blank} 空包`]
   };
   broadcastState();
 }
 
 window.doAction = function(type) {
   if (!mqttClient || !topic) return;
+  ensureAudio();
   if (peerRole === 'host') {
     if (type === 'restart') restartGame();
     else processAction(type, myKey);
   } else {
     document.querySelectorAll('#actions button').forEach(b => b.disabled = true);
+    if (type === 'shoot') {
+      $('statusInfo').textContent = '🔫 正在扣动扳机...';
+    }
     publishToRoom({ type: 'action', sender: myKey, action: type });
   }
 };
 
+// ========== 渲染 ==========
 function renderWaitingRoom() {
   $('playerCount').textContent = playersList.length;
 
@@ -695,6 +884,8 @@ function renderWaitingRoom() {
 function render() {
   if (!game) return;
 
+  handleShotFeedback();
+
   $('players').innerHTML = game.players.map((p, i) => {
     const isMe = p.key === myKey;
     const isActive = game.phase === 'playing' && i === game.turn;
@@ -709,12 +900,11 @@ function render() {
     </div>`;
   }).join('');
 
-  const liveLeft = game.bullets.filter(b => b === 'live').length;
-  const blankLeft = game.bullets.filter(b => b === 'blank').length;
+  const cnt = countBullets(game.bullets);
   $('bulletInfo').innerHTML = `
     <span>弹巢 ${game.bullets.length} 发</span>
-    <span class="live">实弹 ${liveLeft}</span>
-    <span class="blank">空包 ${blankLeft}</span>`;
+    <span class="live">实弹 ${cnt.live}</span>
+    <span class="blank">空包 ${cnt.blank}</span>`;
 
   let status = '';
   const isMyTurn = game.phase === 'playing' && game.turn === myIndex;
