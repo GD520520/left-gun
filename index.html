@@ -74,9 +74,12 @@
 
   <!-- 房间区域 -->
   <div id="roomSection" class="hidden">
-    <div class="card" style="text-align:center;">
-      <div class="info" style="margin-bottom:4px;">房间号</div>
-      <div class="room-id" id="roomIdDisplay"></div>
+    <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+      <div style="text-align:left; flex:1;">
+        <div class="info" style="text-align:left; margin-bottom:2px;">房间号</div>
+        <div class="room-id" id="roomIdDisplay" style="text-align:left;"></div>
+      </div>
+      <button id="exitRoomBtn" class="secondary" style="padding:8px 12px; font-size:13px;">退出房间</button>
     </div>
 
     <!-- 等待阶段 -->
@@ -107,20 +110,16 @@
 <script>
 const $ = id => document.getElementById(id);
 
-// ========== 规则配置（想改直接改数字） ==========
 const CONFIG = {
-  START_HP: 3,        // 每人初始血量
-  BULLET_COUNT: 6,    // 弹巢容量
-  LIVE_COUNT: 2,      // 实弹数量
-  BLANK_COUNT: 4,     // 空包数量
-  MAX_PLAYERS: 5,     // 最多人数
-  MIN_PLAYERS: 2      // 最少开始人数
+  START_HP: 3,
+  BULLET_COUNT: 6,
+  LIVE_COUNT: 2,
+  BLANK_COUNT: 4,
+  MAX_PLAYERS: 5,
+  MIN_PLAYERS: 2
 };
-// 5 人觉得慢，把下面注释去掉：
-// CONFIG.START_HP = 2; CONFIG.LIVE_COUNT = 3; CONFIG.BLANK_COUNT = 3;
 
-// ========== 全局状态 ==========
-let peerRole = null;    // 'host' 或 'player'
+let peerRole = null;
 let roomId = null;
 let myKey = null;
 let myName = '';
@@ -135,7 +134,6 @@ let offlineTimer = null;
 let joinedSuccessfully = false;
 let receivedHost = false;
 
-// ========== 工具函数 ==========
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -172,7 +170,6 @@ function nextAliveIndex(from) {
   return from;
 }
 
-// ========== 加载 MQTT 组件（国内 CDN + 备用） ==========
 function loadMqttScript() {
   return new Promise((resolve, reject) => {
     const urls = [
@@ -224,10 +221,10 @@ function ensureMqtt() {
   return mqttReadyPromise;
 }
 
-// ========== 界面切换 ==========
 function showRoomUI() {
   $('lobby').classList.add('hidden');
   $('roomSection').classList.remove('hidden');
+  updateExitButton();
 }
 function showWaitingUI() {
   $('waitingSection').classList.remove('hidden');
@@ -245,7 +242,34 @@ function resetToLobby() {
   $('lobbyStatus').textContent = '';
 }
 
-// ========== 创建房间（房主） ==========
+function updateExitButton() {
+  const btn = $('exitRoomBtn');
+  if (!btn) return;
+  if (peerRole === 'host') {
+    btn.textContent = '解散房间';
+    btn.style.background = '#4a252a';
+    btn.style.color = '#ff8c94';
+    btn.style.border = '1px solid #ff6b6b';
+  } else {
+    btn.textContent = '退出房间';
+    btn.style.background = '#3a3a4a';
+    btn.style.color = '#e8e8ee';
+    btn.style.border = 'none';
+  }
+}
+
+$('exitRoomBtn').onclick = () => {
+  if (peerRole === 'host') {
+    if (!confirm('确定要解散房间吗？所有玩家都会回到大厅。')) return;
+    publishToRoom({ type: 'dissolve', fromHost: true });
+    setTimeout(cleanupPlayer, 150);
+  } else if (peerRole === 'player') {
+    if (!confirm('确定要退出房间吗？')) return;
+    publishToRoom({ type: 'leave', sender: myKey, name: myName });
+    setTimeout(cleanupPlayer, 150);
+  }
+};
+
 $('createBtn').onclick = async () => {
   myName = $('nameInput').value.trim();
   if (!myName) return alert('先输入名字');
@@ -262,6 +286,8 @@ $('createBtn').onclick = async () => {
     lastSeen = { [myKey]: Date.now() };
     game = null;
     myIndex = 0;
+    joinedSuccessfully = true;
+    receivedHost = true;
 
     client.removeAllListeners('message');
     client.on('message', (t, payload) => {
@@ -288,7 +314,6 @@ $('createBtn').onclick = async () => {
   }
 };
 
-// ========== 加入房间（玩家） ==========
 $('joinBtn').onclick = async () => {
   myName = $('nameInput').value.trim();
   const num = $('roomInput').value.trim();
@@ -337,9 +362,8 @@ $('joinBtn').onclick = async () => {
   }
 };
 
-// ========== 房主消息处理 ==========
 function handleHostMessage(msg) {
-  if (msg.fromHost) return; // 忽略自己广播的回声
+  if (msg.fromHost) return;
 
   if (msg.type === 'heartbeat' && msg.sender) {
     lastSeen[msg.sender] = Date.now();
@@ -347,6 +371,7 @@ function handleHostMessage(msg) {
   }
 
   if (msg.type === 'leave' && msg.sender) {
+    lastSeen[msg.sender] = 0;
     if (!game) {
       playersList = playersList.filter(p => p.key !== msg.sender);
       broadcastLobby();
@@ -360,8 +385,10 @@ function handleHostMessage(msg) {
           game.phase = 'over';
           game.winner = w ? w.name : '—';
           pushLog(`🏆 ${game.winner} 赢了！`);
+          game.awaitingChoice = false;
         } else if (game.players[game.turn] && game.players[game.turn].key === msg.sender) {
           game.turn = nextAliveIndex(game.turn);
+          game.awaitingChoice = false;
         }
         broadcastState();
       }
@@ -412,8 +439,12 @@ function handleHostMessage(msg) {
   }
 }
 
-// ========== 玩家消息处理 ==========
 function handlePlayerMessage(msg) {
+  if (msg.type === 'dissolve') {
+    alert('房主已解散房间');
+    cleanupPlayer();
+    return;
+  }
   if (msg.type === 'join_rejected' && msg.target === myKey) {
     receivedHost = true;
     alert(msg.reason || '无法加入房间');
@@ -462,6 +493,12 @@ function cleanupPlayer() {
   }
   game = null;
   playersList = [];
+  peerRole = null;
+  roomId = null;
+  topic = null;
+  myKey = null;
+  joinedSuccessfully = false;
+  receivedHost = false;
   resetToLobby();
 }
 
@@ -479,16 +516,16 @@ function broadcastState() {
   if (peerRole !== 'host' || !mqttClient || !topic || !game) return;
   publishToRoom({ type: 'state', fromHost: true, game });
   myIndex = game.players.findIndex(p => p.key === myKey);
+  showGameUI();
   render();
 }
 
-// ========== 心跳与掉线检查 ==========
 function startTimers() {
   clearInterval(heartbeatTimer);
   clearInterval(offlineTimer);
 
   heartbeatTimer = setInterval(() => {
-    if (!mqttClient || !topic) return;
+    if (!mqttClient || !topic || !myKey) return;
     lastSeen[myKey] = Date.now();
     publishToRoom({ type: 'heartbeat', sender: myKey, name: myName });
   }, 3000);
@@ -517,8 +554,10 @@ function startTimers() {
             game.phase = 'over';
             game.winner = w ? w.name : '—';
             pushLog(`🏆 ${game.winner} 赢了！`);
+            game.awaitingChoice = false;
           } else if (game.players[game.turn] && game.players[game.turn].hp <= 0) {
             game.turn = nextAliveIndex(game.turn);
+            game.awaitingChoice = false;
           }
           broadcastState();
         }
@@ -527,7 +566,6 @@ function startTimers() {
   }
 }
 
-// ========== 房主开始游戏 ==========
 $('startBtn').onclick = () => {
   if (peerRole !== 'host') return;
   playersList.sort((a, b) => a.ts - b.ts);
@@ -547,7 +585,6 @@ $('startBtn').onclick = () => {
   broadcastState();
 };
 
-// ========== 房主处理动作 ==========
 function processAction(type, playerKey) {
   if (!game || game.phase !== 'playing') return;
   const cur = game.players[game.turn];
@@ -566,10 +603,12 @@ function processAction(type, playerKey) {
           game.phase = 'over';
           game.winner = w ? w.name : '—';
           pushLog(`🏆 ${game.winner} 赢了！`);
+          game.awaitingChoice = false;
           broadcastState();
           return;
         }
         game.turn = nextAliveIndex(game.turn);
+        game.awaitingChoice = false;
         broadcastState();
         return;
       }
@@ -619,7 +658,6 @@ function restartGame() {
   broadcastState();
 }
 
-// ========== 动作入口 ==========
 window.doAction = function(type) {
   if (!mqttClient || !topic) return;
   if (peerRole === 'host') {
@@ -631,7 +669,6 @@ window.doAction = function(type) {
   }
 };
 
-// ========== 等待房间渲染 ==========
 function renderWaitingRoom() {
   $('playerCount').textContent = playersList.length;
 
@@ -655,7 +692,6 @@ function renderWaitingRoom() {
   }).join('');
 }
 
-// ========== 游戏渲染 ==========
 function render() {
   if (!game) return;
 
@@ -724,11 +760,10 @@ function render() {
     .map(l => `<div>${escapeHtml(l)}</div>`).join('');
 }
 
-// 退出页面时通知房间
 window.addEventListener('pagehide', () => {
   if (mqttClient && mqttClient.connected && topic && myKey) {
     try {
-      mqttClient.publish(topic, JSON.stringify({ type: 'leave', sender: myKey }), { qos: 1 });
+      mqttClient.publish(topic, JSON.stringify({ type: 'leave', sender: myKey, name: myName }), { qos: 1 });
     } catch {}
   }
 });
