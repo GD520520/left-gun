@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>左轮对决 · 5人联机</title>
+<title>左轮对决 · 恶魔轮盘超级版</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -13,18 +13,18 @@
     -webkit-tap-highlight-color: transparent;
     overflow-x: hidden;
   }
-  .app { width: 100%; max-width: 460px; position: relative; }
+  .app { width: 100%; max-width: 480px; position: relative; }
   .app.shake { animation: shake 0.35s ease; }
   @keyframes shake {
     0%, 100% { transform: translate(0, 0); }
-    20% { transform: translate(-6px, 3px); }
-    40% { transform: translate(6px, -3px); }
-    60% { transform: translate(-4px, -2px); }
-    80% { transform: translate(4px, 2px); }
+    20% { transform: translate(-7px, 4px); }
+    40% { transform: translate(7px, -4px); }
+    60% { transform: translate(-5px, -2px); }
+    80% { transform: translate(5px, 2px); }
   }
 
-  h1 { font-size: 22px; text-align: center; margin-bottom: 16px; color: #ff6b6b; letter-spacing: 2px; }
-  .card { background: #1a1a22; border: 1px solid #2a2a36; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  h1 { font-size: 20px; text-align: center; margin-bottom: 14px; color: #ff6b6b; letter-spacing: 1px; }
+  .card { background: #1a1a22; border: 1px solid #2a2a36; border-radius: 12px; padding: 14px; margin-bottom: 10px; }
   .row { display: flex; gap: 8px; }
   input {
     flex: 1; background: #0d0d12; border: 1px solid #2a2a36; border-radius: 8px;
@@ -32,69 +32,68 @@
   }
   input:focus { border-color: #ff6b6b; }
   button {
-    background: #ff6b6b; border: none; border-radius: 8px; padding: 10px 16px;
-    color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+    background: #ff6b6b; border: none; border-radius: 8px; padding: 10px 14px;
+    color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
     transition: opacity .15s; white-space: nowrap;
   }
   button:active { opacity: .7; }
   button:disabled { opacity: .3; cursor: not-allowed; }
   button.secondary { background: #3a3a4a; }
-  .info { font-size: 14px; color: #a0a0b0; text-align: center; line-height: 1.6; }
-  .bullet-info { display: flex; gap: 16px; justify-content: center; font-size: 14px; flex-wrap: wrap; }
+  button.danger { background: #7a222c; border: 1px solid #ff6b6b; color: #ffb3b8; }
+  button.gamble { background: linear-gradient(135deg, #ff9a3c, #ff4e50); }
+  button.item-btn { background: #2b2b3d; border: 1px solid #4a4a66; color: #e8e8ee; font-size: 13px; padding: 8px 10px; }
+  .info { font-size: 13px; color: #a0a0b0; text-align: center; line-height: 1.6; }
+  .bullet-info { display: flex; gap: 10px; justify-content: center; font-size: 13px; flex-wrap: wrap; }
   .live { color: #ff6b6b; font-weight: 600; }
+  .red { color: #ff2d55; font-weight: 700; }
+  .dud { color: #ffd166; font-weight: 600; }
   .blank { color: #4ade80; font-weight: 600; }
-  .log { font-size: 13px; color: #a0a0b0; max-height: 150px; overflow-y: auto; line-height: 1.7; word-break: break-all; }
-  .actions { display: flex; gap: 8px; flex-direction: column; }
-  .big-btn { width: 100%; padding: 16px; font-size: 17px; }
+  .log { font-size: 12px; color: #a0a0b0; max-height: 140px; overflow-y: auto; line-height: 1.65; word-break: break-all; }
+  .actions { display: flex; gap: 6px; flex-direction: column; }
+  .target-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .big-btn { width: 100%; padding: 13px; font-size: 15px; }
   .hidden { display: none !important; }
-  .room-id { font-family: monospace; font-size: 26px; color: #ffd166; font-weight: 700; letter-spacing: 4px; }
+  .room-id { font-family: monospace; font-size: 24px; color: #ffd166; font-weight: 700; letter-spacing: 3px; }
 
-  .players-list { display: flex; flex-direction: column; gap: 6px; }
+  .players-list { display: flex; flex-direction: column; gap: 5px; }
   .player-row {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 10px 12px; border-radius: 8px;
+    padding: 8px 10px; border-radius: 8px;
     background: #1a1a22; border: 2px solid transparent;
-    transition: all .2s;
+    transition: all .2s; font-size: 13px;
   }
   .player-row.me { border-color: #4ade80; }
-  .player-row.active { border-color: #ff6b6b; background: #2a1a22; box-shadow: 0 0 12px rgba(255,107,107,.25); }
+  .player-row.active { border-color: #ff6b6b; background: #2a1a22; box-shadow: 0 0 10px rgba(255,107,107,.25); }
   .player-row.dead { opacity: .4; }
-  .player-row .name { font-size: 14px; color: #d0d0e0; word-break: break-all; }
-  .player-row .hp { font-size: 15px; letter-spacing: 1px; flex-shrink: 0; margin-left: 8px; }
+  .player-row .left { display: flex; flex-direction: column; gap: 2px; }
+  .player-row .name { font-size: 14px; color: #e0e0f0; font-weight: 600; word-break: break-all; }
+  .player-row .role { font-size: 11px; color: #8e8ea8; }
+  .player-row .hp { font-size: 14px; letter-spacing: 1px; flex-shrink: 0; margin-left: 6px; }
+  .player-row .items-brief { font-size: 11px; color: #ffd166; margin-top: 2px; }
 
-  /* 开枪提醒浮层 */
+  .items-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+  /* 浮层提醒 */
   .shot-banner {
-    position: fixed; left: 50%; top: 42%;
+    position: fixed; left: 50%; top: 40%;
     transform: translate(-50%, -50%) scale(0.85);
-    padding: 14px 22px; border-radius: 14px;
-    font-size: 20px; font-weight: 800; text-align: center;
+    padding: 12px 20px; border-radius: 14px;
+    font-size: 19px; font-weight: 800; text-align: center;
     pointer-events: none; z-index: 9999;
     opacity: 0; transition: opacity .15s ease, transform .15s ease;
-    white-space: nowrap;
-    max-width: 90vw;
+    white-space: nowrap; max-width: 92vw;
   }
-  .shot-banner.show {
-    opacity: 1; transform: translate(-50%, -50%) scale(1);
-  }
-  .shot-banner.live {
-    background: rgba(120, 18, 28, .95);
-    border: 2px solid #ff5d73;
-    color: #fff;
-    box-shadow: 0 0 40px rgba(255, 93, 115, .65);
-  }
-  .shot-banner.blank {
-    background: rgba(18, 45, 30, .92);
-    border: 2px solid #4ade80;
-    color: #b7ffd0;
-    box-shadow: 0 0 26px rgba(74, 222, 128, .35);
-  }
+  .shot-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .shot-banner.live { background: rgba(120,18,28,.96); border: 2px solid #ff5d73; color: #fff; box-shadow: 0 0 40px rgba(255,93,115,.65); }
+  .shot-banner.red { background: rgba(150,10,40,.98); border: 2px solid #ff2d55; color: #fff; box-shadow: 0 0 55px rgba(255,45,85,.85); }
+  .shot-banner.dud { background: rgba(70,55,15,.95); border: 2px solid #ffd166; color: #ffe9a8; box-shadow: 0 0 25px rgba(255,209,102,.4); }
+  .shot-banner.blank { background: rgba(18,45,30,.92); border: 2px solid #4ade80; color: #b7ffd0; box-shadow: 0 0 22px rgba(74,222,128,.3); }
+  .shot-banner.peek { background: rgba(30,35,70,.96); border: 2px solid #7aa2ff; color: #d6e4ff; box-shadow: 0 0 30px rgba(122,162,255,.5); }
 </style>
 </head>
 <body>
 <div class="app" id="appWrap">
-  <h1>🔫 左轮对决 · 5人</h1>
-
-  <!-- 开枪提醒 -->
+  <h1>🔫 左轮对决 · 恶魔轮盘超级版</h1>
   <div id="shotBanner" class="shot-banner"></div>
 
   <!-- 大厅 -->
@@ -112,7 +111,7 @@
     <div id="lobbyStatus" class="info" style="margin-top: 12px;"></div>
   </div>
 
-  <!-- 房间区域 -->
+  <!-- 房间 -->
   <div id="roomSection" class="hidden">
     <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
       <div style="text-align:left; flex:1;">
@@ -122,12 +121,9 @@
       <button id="exitRoomBtn" class="secondary" style="padding:8px 12px; font-size:13px;">退出房间</button>
     </div>
 
-    <!-- 等待阶段 -->
     <div id="waitingSection">
       <div class="card">
-        <div class="info" style="margin-bottom:10px;">
-          玩家 <span id="playerCount">0</span> / 5
-        </div>
+        <div class="info" style="margin-bottom:8px;">玩家 <span id="playerCount">0</span> / 5</div>
         <div id="waitingPlayers" class="players-list"></div>
       </div>
       <div class="card">
@@ -136,11 +132,16 @@
       </div>
     </div>
 
-    <!-- 游戏阶段 -->
     <div id="gameSection" class="hidden">
       <div class="card"><div id="players" class="players-list"></div></div>
       <div class="card"><div class="bullet-info" id="bulletInfo"></div></div>
       <div class="card"><div class="info" id="statusInfo"></div></div>
+      <div class="card">
+        <div id="myItemsCard" class="hidden">
+          <div class="info" style="margin-bottom:6px; text-align:left; color:#ffd166;">🎒 你的道具（点击使用）</div>
+          <div id="myItemsBar" class="items-bar"></div>
+        </div>
+      </div>
       <div class="card"><div class="actions" id="actions"></div></div>
       <div class="card"><div class="log" id="log"></div></div>
     </div>
@@ -152,12 +153,32 @@ const $ = id => document.getElementById(id);
 
 // ========== 规则配置 ==========
 const CONFIG = {
-  START_HP: 3,        // 每人初始血量
-  BULLET_COUNT: 6,    // 弹巢容量
-  MAX_PLAYERS: 5,     // 最多人数
-  MIN_PLAYERS: 2      // 最少开始人数
+  BULLET_COUNT: 10,   // 10发子弹
+  MAX_PLAYERS: 5,
+  MIN_PLAYERS: 2,
+  MAX_ITEMS: 4,
+  BASE_HP: 3
 };
 
+const ROLES = [
+  { id:'hardy', name:'硬汉', icon:'🛡️', desc:'初始4血，上限4血' },
+  { id:'lucky', name:'幸运儿', icon:'🍀', desc:'每局一次：朝自己中实弹免伤' },
+  { id:'gambler', name:'赌徒', icon:'🎲', desc:'空包后继续开枪，下一枪伤害+1' },
+  { id:'maniac', name:'疯子', icon:'🧛', desc:'打伤别人时自己回1血' },
+  { id:'gunsmith', name:'枪匠', icon:'🔫', desc:'开局多1个道具' }
+];
+
+const ITEM_POOL = [
+  { id:'magnifier', name:'放大镜', icon:'🔍', desc:'偷看下一发子弹' },
+  { id:'cigarette', name:'香烟', icon:'🚬', desc:'回复1点血' },
+  { id:'cuffs', name:'手铐', icon:'⛓️', desc:'锁住下一位，自己再动一次' },
+  { id:'beer', name:'啤酒', icon:'🍺', desc:'退掉当前第一发子弹并公开' },
+  { id:'saw', name:'手锯', icon:'🪚', desc:'下一枪伤害翻倍' },
+  { id:'reroll', name:'转轮', icon:'🔄', desc:'剩余子弹重新洗牌' }
+];
+const ITEM_MAP = Object.fromEntries(ITEM_POOL.map(i => [i.id, i]));
+
+// ========== 全局状态 ==========
 let peerRole = null;
 let roomId = null;
 let myKey = null;
@@ -173,6 +194,7 @@ let offlineTimer = null;
 let joinedSuccessfully = false;
 let receivedHost = false;
 let lastHandledShotId = null;
+let lastHandledPeekId = null;
 
 // ========== 音效 ==========
 let audioCtx = null;
@@ -181,65 +203,68 @@ function ensureAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC) audioCtx = new AC();
   }
-  if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
-  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
   return audioCtx;
 }
 document.addEventListener('pointerdown', () => ensureAudio(), { passive: true });
 
-function playGunshot() {
+function playGunshot(big) {
   const ctx = ensureAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
-
-  const duration = 0.35;
+  const duration = big ? 0.55 : 0.35;
   const bufferSize = Math.floor(ctx.sampleRate * duration);
   const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < bufferSize; i++) {
-    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2.2);
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, big ? 1.8 : 2.2);
   }
   const noise = ctx.createBufferSource();
   noise.buffer = buffer;
-
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(3200, now);
-  filter.frequency.exponentialRampToValueAtTime(400, now + 0.25);
-
+  filter.frequency.setValueAtTime(big ? 4200 : 3200, now);
+  filter.frequency.exponentialRampToValueAtTime(350, now + duration * 0.8);
   const noiseGain = ctx.createGain();
   noiseGain.gain.setValueAtTime(0.001, now);
-  noiseGain.gain.exponentialRampToValueAtTime(1.0, now + 0.008);
+  noiseGain.gain.exponentialRampToValueAtTime(big ? 1.2 : 1.0, now + 0.008);
   noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-  noise.connect(filter);
-  filter.connect(noiseGain);
-  noiseGain.connect(ctx.destination);
+  noise.connect(filter); filter.connect(noiseGain); noiseGain.connect(ctx.destination);
   noise.start(now);
 
   const osc = ctx.createOscillator();
   const oscGain = ctx.createGain();
   osc.type = 'triangle';
-  osc.frequency.setValueAtTime(180, now);
-  osc.frequency.exponentialRampToValueAtTime(38, now + 0.18);
+  osc.frequency.setValueAtTime(big ? 210 : 180, now);
+  osc.frequency.exponentialRampToValueAtTime(35, now + 0.22);
   oscGain.gain.setValueAtTime(0.001, now);
-  oscGain.gain.exponentialRampToValueAtTime(0.85, now + 0.01);
-  oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-  osc.connect(oscGain);
-  oscGain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.25);
+  oscGain.gain.exponentialRampToValueAtTime(big ? 1.0 : 0.85, now + 0.01);
+  oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+  osc.connect(oscGain); oscGain.connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.28);
 }
 
-function showShotBanner(text, isLive) {
+function playDudClick() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(140, now);
+  osc.frequency.exponentialRampToValueAtTime(60, now + 0.06);
+  gain.gain.setValueAtTime(0.25, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.1);
+}
+
+function showShotBanner(text, cls) {
   const el = $('shotBanner');
   el.textContent = text;
-  el.className = 'shot-banner ' + (isLive ? 'live' : 'blank') + ' show';
+  el.className = 'shot-banner ' + cls + ' show';
   clearTimeout(el._timer);
-  el._timer = setTimeout(() => {
-    el.classList.remove('show');
-  }, 1100);
+  el._timer = setTimeout(() => el.classList.remove('show'), 1150);
 }
 
 function triggerScreenShake() {
@@ -250,23 +275,41 @@ function triggerScreenShake() {
 }
 
 function handleShotFeedback() {
-  if (!game || !game.lastShot) return;
-  const shot = game.lastShot;
-  if (shot.id === lastHandledShotId) return;
-  lastHandledShotId = shot.id;
-
-  if (shot.bullet === 'live') {
-    playGunshot();
-    triggerScreenShake();
-    showShotBanner(`💥 砰！${shot.shooter} 中弹`, true);
-    if (navigator.vibrate) navigator.vibrate([150, 60, 200]);
-  } else {
-    showShotBanner(`🌬️ 咔哒...空包`, false);
-    if (navigator.vibrate) navigator.vibrate(30);
+  if (!game) return;
+  // 放大镜私有提示
+  if (game.peek && game.peek.id !== lastHandledPeekId) {
+    lastHandledPeekId = game.peek.id;
+    if (game.peek.key === myKey) {
+      showShotBanner('🔍 下一发是：' + bulletLabel(game.peek.bullet), 'peek');
+    }
+  }
+  // 开枪反馈
+  if (game.lastShot && game.lastShot.id !== lastHandledShotId) {
+    lastHandledShotId = game.lastShot.id;
+    const shot = game.lastShot;
+    const b = shot.bullet;
+    if (b === 'red') {
+      playGunshot(true);
+      triggerScreenShake();
+      showShotBanner(`💥💥 红弹暴击！${shot.shooter} 中弹`, 'red');
+      if (navigator.vibrate) navigator.vibrate([220, 70, 250]);
+    } else if (b === 'live') {
+      playGunshot(false);
+      triggerScreenShake();
+      showShotBanner(`💥 砰！${shot.shooter} 中弹`, 'live');
+      if (navigator.vibrate) navigator.vibrate([150, 60, 200]);
+    } else if (b === 'dud') {
+      playDudClick();
+      showShotBanner(`😵 咔哒...哑弹`, 'dud');
+      if (navigator.vibrate) navigator.vibrate(40);
+    } else {
+      // 空包无声
+      showShotBanner(`🌬️ 空包`, 'blank');
+    }
   }
 }
 
-// ========== 工具函数 ==========
+// ========== 工具 ==========
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -279,23 +322,57 @@ function shuffle(a) {
   }
   return a;
 }
+function bulletLabel(b) {
+  if (b === 'live') return '实弹';
+  if (b === 'red') return '红弹(双倍)';
+  if (b === 'dud') return '哑弹';
+  return '空包';
+}
+function isLiveBullet(b) { return b === 'live' || b === 'red'; }
+
 function newBullets() {
   const total = CONFIG.BULLET_COUNT;
-  const liveCount = Math.floor(Math.random() * (total - 1)) + 1;
+  // 实弹 2~5，红弹 0~2，哑弹 1~3，其余空包
+  let liveCount = 2 + Math.floor(Math.random() * 4);
+  let dudCount = 1 + Math.floor(Math.random() * 3);
+  if (liveCount + dudCount >= total) dudCount = Math.max(1, total - liveCount - 1);
+  const blankCount = total - liveCount - dudCount;
+  const redCount = Math.floor(Math.random() * (Math.min(2, liveCount) + 1));
+  const normalLive = liveCount - redCount;
+
   const arr = [];
-  for (let i = 0; i < liveCount; i++) arr.push('live');
-  for (let i = 0; i < total - liveCount; i++) arr.push('blank');
+  for (let i = 0; i < redCount; i++) arr.push('red');
+  for (let i = 0; i < normalLive; i++) arr.push('live');
+  for (let i = 0; i < dudCount; i++) arr.push('dud');
+  for (let i = 0; i < blankCount; i++) arr.push('blank');
   return shuffle(arr);
 }
+
 function countBullets(bullets) {
-  let live = 0, blank = 0;
-  bullets.forEach(b => b === 'live' ? live++ : blank++);
-  return { live, blank };
+  let live = 0, red = 0, dud = 0, blank = 0;
+  bullets.forEach(b => {
+    if (b === 'live') live++;
+    else if (b === 'red') { red++; live++; }
+    else if (b === 'dud') dud++;
+    else blank++;
+  });
+  return { live, red, dud, blank };
 }
+
+function randomItemId() {
+  return ITEM_POOL[Math.floor(Math.random() * ITEM_POOL.length)].id;
+}
+function giveItems(player, count) {
+  if (!player.items) player.items = [];
+  for (let i = 0; i < count; i++) {
+    if (player.items.length < CONFIG.MAX_ITEMS) player.items.push(randomItemId());
+  }
+}
+
 function pushLog(text) {
   if (!game) return;
   game.log.push(text);
-  if (game.log.length > 80) game.log = game.log.slice(-80);
+  if (game.log.length > 90) game.log = game.log.slice(-90);
 }
 function aliveCount() {
   return game.players.filter(p => p.hp > 0).length;
@@ -335,7 +412,6 @@ let mqttReadyPromise = null;
 function ensureMqtt() {
   if (mqttClient && mqttClient.connected) return Promise.resolve(mqttClient);
   if (mqttReadyPromise) return mqttReadyPromise;
-
   mqttReadyPromise = loadMqttScript().then(() => {
     return new Promise((resolve, reject) => {
       const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
@@ -357,11 +433,10 @@ function ensureMqtt() {
     mqttReadyPromise = null;
     throw err;
   });
-
   return mqttReadyPromise;
 }
 
-// ========== 界面 ==========
+// ========== 界面切换 ==========
 function showRoomUI() {
   $('lobby').classList.add('hidden');
   $('roomSection').classList.remove('hidden');
@@ -382,20 +457,15 @@ function resetToLobby() {
   $('lobby').classList.remove('hidden');
   $('lobbyStatus').textContent = '';
 }
-
 function updateExitButton() {
   const btn = $('exitRoomBtn');
   if (!btn) return;
   if (peerRole === 'host') {
     btn.textContent = '解散房间';
-    btn.style.background = '#4a252a';
-    btn.style.color = '#ff8c94';
-    btn.style.border = '1px solid #ff6b6b';
+    btn.className = 'danger';
   } else {
     btn.textContent = '退出房间';
-    btn.style.background = '#3a3a4a';
-    btn.style.color = '#e8e8ee';
-    btn.style.border = 'none';
+    btn.className = 'secondary';
   }
 }
 
@@ -416,11 +486,9 @@ $('createBtn').onclick = async () => {
   myName = $('nameInput').value.trim();
   if (!myName) return alert('先输入名字');
   ensureAudio();
-
   $('lobbyStatus').textContent = '正在连接联机服务器...';
   try {
     const client = await ensureMqtt();
-
     roomId = String(Math.floor(1000 + Math.random() * 9000));
     topic = 'lrgd520520/room/' + roomId;
     peerRole = 'host';
@@ -432,6 +500,7 @@ $('createBtn').onclick = async () => {
     joinedSuccessfully = true;
     receivedHost = true;
     lastHandledShotId = null;
+    lastHandledPeekId = null;
 
     client.removeAllListeners('message');
     client.on('message', (t, payload) => {
@@ -442,10 +511,7 @@ $('createBtn').onclick = async () => {
     });
 
     client.subscribe(topic, { qos: 1 }, err => {
-      if (err) {
-        $('lobbyStatus').textContent = '订阅房间失败，请重试';
-        return;
-      }
+      if (err) { $('lobbyStatus').textContent = '订阅房间失败，请重试'; return; }
       $('lobbyStatus').textContent = '';
       showRoomUI();
       $('roomIdDisplay').textContent = roomId;
@@ -454,7 +520,7 @@ $('createBtn').onclick = async () => {
       startTimers();
     });
   } catch (e) {
-    $('lobbyStatus').textContent = '连接失败：' + e.message + '，请重试';
+    $('lobbyStatus').textContent = '连接失败：' + e.message;
   }
 };
 
@@ -464,11 +530,9 @@ $('joinBtn').onclick = async () => {
   if (!myName) return alert('先输入名字');
   if (!/^\d{4}$/.test(num)) return alert('房间号是 4 位数字');
   ensureAudio();
-
   $('lobbyStatus').textContent = '正在连接房间...';
   try {
     const client = await ensureMqtt();
-
     roomId = num;
     topic = 'lrgd520520/room/' + roomId;
     peerRole = 'player';
@@ -478,6 +542,7 @@ $('joinBtn').onclick = async () => {
     joinedSuccessfully = false;
     receivedHost = false;
     lastHandledShotId = null;
+    lastHandledPeekId = null;
 
     client.removeAllListeners('message');
     client.on('message', (t, payload) => {
@@ -488,10 +553,7 @@ $('joinBtn').onclick = async () => {
     });
 
     client.subscribe(topic, { qos: 1 }, err => {
-      if (err) {
-        $('lobbyStatus').textContent = '连接失败，请重试';
-        return;
-      }
+      if (err) { $('lobbyStatus').textContent = '连接失败，请重试'; return; }
       client.publish(topic, JSON.stringify({ type: 'join', playerKey: myKey, name: myName, ts: Date.now() }), { qos: 1 });
       client.publish(topic, JSON.stringify({ type: 'sync_request', sender: myKey }), { qos: 1 });
       startTimers();
@@ -499,23 +561,19 @@ $('joinBtn').onclick = async () => {
 
     setTimeout(() => {
       if (!receivedHost && !joinedSuccessfully) {
-        $('lobbyStatus').textContent = '连不上房间：房间号不存在，或房主还没创建 / 已离线';
+        $('lobbyStatus').textContent = '连不上房间：房间号不存在，或房主已离线';
         try { client.unsubscribe(topic); } catch {}
       }
     }, 4000);
   } catch (e) {
-    $('lobbyStatus').textContent = '连接失败：' + e.message + '，请重试';
+    $('lobbyStatus').textContent = '连接失败：' + e.message;
   }
 };
 
 // ========== 房主消息处理 ==========
 function handleHostMessage(msg) {
   if (msg.fromHost) return;
-
-  if (msg.type === 'heartbeat' && msg.sender) {
-    lastSeen[msg.sender] = Date.now();
-    return;
-  }
+  if (msg.type === 'heartbeat' && msg.sender) { lastSeen[msg.sender] = Date.now(); return; }
 
   if (msg.type === 'leave' && msg.sender) {
     lastSeen[msg.sender] = 0;
@@ -534,8 +592,7 @@ function handleHostMessage(msg) {
           pushLog(`🏆 ${game.winner} 赢了！`);
           game.awaitingChoice = false;
         } else if (game.players[game.turn] && game.players[game.turn].key === msg.sender) {
-          game.turn = nextAliveIndex(game.turn);
-          game.awaitingChoice = false;
+          advanceTurn();
         }
         broadcastState();
       }
@@ -544,8 +601,7 @@ function handleHostMessage(msg) {
   }
 
   if (msg.type === 'sync_request') {
-    if (game) broadcastState();
-    else broadcastLobby();
+    if (game) broadcastState(); else broadcastLobby();
     return;
   }
 
@@ -553,27 +609,13 @@ function handleHostMessage(msg) {
     const key = msg.playerKey;
     const name = msg.name || '玩家';
     lastSeen[key] = Date.now();
-
     if (game) {
-      publishToRoom({
-        type: 'join_rejected',
-        fromHost: true,
-        target: key,
-        reason: game.phase === 'playing' ? '游戏已开始，无法中途加入' : '本局已结束，请等房主重开房间'
-      });
+      publishToRoom({ type: 'join_rejected', fromHost: true, target: key, reason: '游戏已开始，无法中途加入' });
       return;
     }
-    if (playersList.some(p => p.key === key)) {
-      broadcastLobby();
-      return;
-    }
+    if (playersList.some(p => p.key === key)) { broadcastLobby(); return; }
     if (playersList.length >= CONFIG.MAX_PLAYERS) {
-      publishToRoom({
-        type: 'join_rejected',
-        fromHost: true,
-        target: key,
-        reason: '房间已满（最多 5 人）'
-      });
+      publishToRoom({ type: 'join_rejected', fromHost: true, target: key, reason: '房间已满（最多 5 人）' });
       return;
     }
     playersList.push({ key, name, ts: Date.now() });
@@ -636,18 +678,10 @@ function handlePlayerMessage(msg) {
 function cleanupPlayer() {
   clearInterval(heartbeatTimer);
   clearInterval(offlineTimer);
-  if (mqttClient && topic) {
-    try { mqttClient.unsubscribe(topic); } catch {}
-  }
-  game = null;
-  playersList = [];
-  peerRole = null;
-  roomId = null;
-  topic = null;
-  myKey = null;
-  joinedSuccessfully = false;
-  receivedHost = false;
-  lastHandledShotId = null;
+  if (mqttClient && topic) { try { mqttClient.unsubscribe(topic); } catch {} }
+  game = null; playersList = []; peerRole = null; roomId = null; topic = null; myKey = null;
+  joinedSuccessfully = false; receivedHost = false;
+  lastHandledShotId = null; lastHandledPeekId = null;
   resetToLobby();
 }
 
@@ -673,7 +707,6 @@ function broadcastState() {
 function startTimers() {
   clearInterval(heartbeatTimer);
   clearInterval(offlineTimer);
-
   heartbeatTimer = setInterval(() => {
     if (!mqttClient || !topic || !myKey) return;
     lastSeen[myKey] = Date.now();
@@ -684,7 +717,6 @@ function startTimers() {
     offlineTimer = setInterval(() => {
       if (!mqttClient || !topic) return;
       const now = Date.now();
-
       if (!game) {
         const before = playersList.length;
         playersList = playersList.filter(p => p.key === myKey || (now - (lastSeen[p.key] || 0) < 15000));
@@ -706,8 +738,7 @@ function startTimers() {
             pushLog(`🏆 ${game.winner} 赢了！`);
             game.awaitingChoice = false;
           } else if (game.players[game.turn] && game.players[game.turn].hp <= 0) {
-            game.turn = nextAliveIndex(game.turn);
-            game.awaitingChoice = false;
+            advanceTurn();
           }
           broadcastState();
         }
@@ -716,7 +747,47 @@ function startTimers() {
   }
 }
 
-// ========== 开始游戏 ==========
+// ========== 角色与开局 ==========
+function createPlayersFromList(list) {
+  const shuffledRoles = shuffle([...ROLES]);
+  return list.map((p, idx) => {
+    const role = shuffledRoles[idx % shuffledRoles.length];
+    const maxHp = role.id === 'hardy' ? 4 : CONFIG.BASE_HP;
+    const player = {
+      key: p.key,
+      name: p.name,
+      hp: maxHp,
+      maxHp,
+      role: role.id,
+      items: [],
+      luckyShield: role.id === 'lucky',
+      gamblerBonus: false
+    };
+    giveItems(player, role.id === 'gunsmith' ? 3 : 2);
+    return player;
+  });
+}
+
+function startNewGame(list) {
+  const bullets = newBullets();
+  const cnt = countBullets(bullets);
+  lastHandledShotId = null;
+  lastHandledPeekId = null;
+  return {
+    phase: 'playing',
+    players: createPlayersFromList(list),
+    turn: 0,
+    bullets,
+    awaitingChoice: false,
+    sawActive: false,
+    cuffedKey: null,
+    winner: null,
+    lastShot: null,
+    peek: null,
+    log: [`🎲 游戏开始！${list.length} 人，10 发随机弹巢：实弹 ${cnt.live}(红${cnt.red}) / 哑弹 ${cnt.dud} / 空包 ${cnt.blank}`]
+  };
+}
+
 $('startBtn').onclick = () => {
   if (peerRole !== 'host') return;
   ensureAudio();
@@ -725,99 +796,9 @@ $('startBtn').onclick = () => {
     alert('至少需要 ' + CONFIG.MIN_PLAYERS + ' 名玩家');
     return;
   }
-  const bullets = newBullets();
-  const cnt = countBullets(bullets);
-  lastHandledShotId = null;
-  game = {
-    phase: 'playing',
-    players: playersList.map(p => ({ key: p.key, name: p.name, hp: CONFIG.START_HP })),
-    turn: 0,
-    bullets,
-    awaitingChoice: false,
-    winner: null,
-    lastShot: null,
-    log: [`🎲 游戏开始！${playersList.length} 名玩家，每人 ${CONFIG.START_HP} 血，弹巢随机装填：${cnt.live} 实弹 / ${cnt.blank} 空包`]
-  };
+  game = startNewGame(playersList);
   broadcastState();
 };
-
-// ========== 处理动作 ==========
-function processAction(type, playerKey) {
-  if (!game || game.phase !== 'playing') return;
-  const cur = game.players[game.turn];
-  if (!cur || cur.key !== playerKey) return;
-
-  if (type === 'shoot') {
-    if (game.awaitingChoice) return;
-    const bullet = game.bullets.shift();
-    const shotId = 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-
-    if (bullet === 'live') {
-      cur.hp--;
-      pushLog(`💥 ${cur.name} 朝自己开了一枪 —— 实弹！扣 1 血`);
-      game.lastShot = { id: shotId, shooter: cur.name, shooterKey: cur.key, bullet: 'live' };
-
-      if (cur.hp <= 0) {
-        pushLog(`💀 ${cur.name} 被淘汰！`);
-        if (aliveCount() <= 1) {
-          const w = game.players.find(p => p.hp > 0);
-          game.phase = 'over';
-          game.winner = w ? w.name : '—';
-          pushLog(`🏆 ${game.winner} 赢了！`);
-          game.awaitingChoice = false;
-          if (game.bullets.length === 0) {
-            game.bullets = newBullets();
-            const c = countBullets(game.bullets);
-            pushLog(`🔁 弹巢打空，重新装填：${c.live} 实弹 / ${c.blank} 空包`);
-          }
-          broadcastState();
-          return;
-        }
-        game.turn = nextAliveIndex(game.turn);
-        game.awaitingChoice = false;
-        pushLog(`➡️ 中弹后自动交给 ${game.players[game.turn].name}`);
-      } else {
-        // 中弹但没死：提示后自动交给下一位
-        game.turn = nextAliveIndex(game.turn);
-        game.awaitingChoice = false;
-        pushLog(`➡️ 中弹后自动交给 ${game.players[game.turn].name}`);
-      }
-
-      if (game.bullets.length === 0) {
-        game.bullets = newBullets();
-        const c = countBullets(game.bullets);
-        pushLog(`🔁 弹巢打空，重新装填：${c.live} 实弹 / ${c.blank} 空包`);
-      }
-      broadcastState();
-      return;
-    } else {
-      pushLog(`🌬️ ${cur.name} 朝自己开了一枪 —— 空包`);
-      game.lastShot = { id: shotId, shooter: cur.name, shooterKey: cur.key, bullet: 'blank' };
-    }
-
-    if (game.bullets.length === 0) {
-      game.bullets = newBullets();
-      const c = countBullets(game.bullets);
-      pushLog(`🔁 弹巢打空，重新装填：${c.live} 实弹 / ${c.blank} 空包`);
-    }
-    game.awaitingChoice = true;
-    broadcastState();
-  }
-  else if (type === 'continue') {
-    if (!game.awaitingChoice) return;
-    pushLog(`🔁 ${cur.name} 选择继续`);
-    game.awaitingChoice = false;
-    broadcastState();
-  }
-  else if (type === 'pass') {
-    if (!game.awaitingChoice) return;
-    const next = nextAliveIndex(game.turn);
-    game.awaitingChoice = false;
-    game.turn = next;
-    pushLog(`➡️ ${cur.name} 把枪交给了 ${game.players[next].name}`);
-    broadcastState();
-  }
-}
 
 function restartGame() {
   if (!game || game.phase !== 'over') return;
@@ -827,136 +808,88 @@ function restartGame() {
     alert('在线玩家不足 2 人，无法重新开始');
     return;
   }
-  const bullets = newBullets();
-  const c = countBullets(bullets);
-  game = {
-    phase: 'playing',
-    players: alive.map(p => ({ key: p.key, name: p.name, hp: CONFIG.START_HP })),
-    turn: 0,
-    bullets,
-    awaitingChoice: false,
-    winner: null,
-    lastShot: null,
-    log: [`🎲 新的一局开始！${alive.length} 名玩家，每人 ${CONFIG.START_HP} 血，弹巢随机装填：${c.live} 实弹 / ${c.blank} 空包`]
-  };
+  game = startNewGame(alive.map(p => ({ key: p.key, name: p.name, ts: 0 })));
+  game.log = ['🎲 新的一局开始！'];
   broadcastState();
 }
 
-window.doAction = function(type) {
-  if (!mqttClient || !topic) return;
-  ensureAudio();
-  if (peerRole === 'host') {
-    if (type === 'restart') restartGame();
-    else processAction(type, myKey);
-  } else {
-    document.querySelectorAll('#actions button').forEach(b => b.disabled = true);
-    if (type === 'shoot') {
-      $('statusInfo').textContent = '🔫 正在扣动扳机...';
+// ========== 回合推进 ==========
+function advanceTurn() {
+  if (!game || game.phase !== 'playing') return;
+  game.awaitingChoice = false;
+  game.sawActive = false;
+  let from = game.turn;
+  let next = nextAliveIndex(from);
+  if (game.cuffedKey && game.players[next] && game.players[next].key === game.cuffedKey) {
+    pushLog(`⛓️ ${game.players[next].name} 被手铐锁住，跳过本回合！`);
+    game.cuffedKey = null;
+    if (game.players[from] && game.players[from].hp > 0) {
+      next = from;
+    } else {
+      next = nextAliveIndex(next);
     }
-    publishToRoom({ type: 'action', sender: myKey, action: type });
   }
-};
-
-// ========== 渲染 ==========
-function renderWaitingRoom() {
-  $('playerCount').textContent = playersList.length;
-
-  if (peerRole === 'host') {
-    $('startBtn').style.display = playersList.length >= CONFIG.MIN_PLAYERS ? 'block' : 'none';
-    $('waitingHint').textContent = playersList.length < CONFIG.MIN_PLAYERS
-      ? `至少 ${CONFIG.MIN_PLAYERS} 人才能开始，把房间号发给朋友吧`
-      : '人齐了，点上面按钮开始';
-  } else {
-    $('startBtn').style.display = 'none';
-    $('waitingHint').textContent = '等待房主开始游戏...';
-  }
-
-  $('waitingPlayers').innerHTML = playersList.map((p, idx) => {
-    const isMe = p.key === myKey;
-    const tag = idx === 0 ? ' 👑' : '';
-    return `<div class="player-row ${isMe ? 'me' : ''}">
-      <span class="name">${escapeHtml(p.name)}${isMe ? ' (你)' : ''}${tag}</span>
-      <span class="hp">${isMe ? '—' : ''}</span>
-    </div>`;
-  }).join('');
+  game.turn = next;
 }
 
-function render() {
-  if (!game) return;
-
-  handleShotFeedback();
-
-  $('players').innerHTML = game.players.map((p, i) => {
-    const isMe = p.key === myKey;
-    const isActive = game.phase === 'playing' && i === game.turn;
-    const isDead = p.hp <= 0;
-    let cls = 'player-row';
-    if (isMe) cls += ' me';
-    if (isActive) cls += ' active';
-    if (isDead) cls += ' dead';
-    return `<div class="${cls}">
-      <span class="name">${escapeHtml(p.name)}${isMe ? ' (你)' : ''}${isDead ? ' 💀' : ''}</span>
-      <span class="hp">${p.hp > 0 ? '❤️'.repeat(p.hp) : '—'}</span>
-    </div>`;
-  }).join('');
-
-  const cnt = countBullets(game.bullets);
-  $('bulletInfo').innerHTML = `
-    <span>弹巢 ${game.bullets.length} 发</span>
-    <span class="live">实弹 ${cnt.live}</span>
-    <span class="blank">空包 ${cnt.blank}</span>`;
-
-  let status = '';
-  const isMyTurn = game.phase === 'playing' && game.turn === myIndex;
-  if (game.phase === 'playing') {
-    const cur = game.players[game.turn];
-    if (game.awaitingChoice) {
-      status = isMyTurn
-        ? '刚刚开了一枪。继续开枪，还是交给下一位？'
-        : `等待 ${escapeHtml(cur.name)} 选择...`;
-    } else {
-      status = isMyTurn
-        ? '🎯 轮到你了，朝自己开一枪吧'
-        : `⏳ 等待 ${escapeHtml(cur.name)} 开枪...`;
-    }
-  } else if (game.phase === 'over') {
-    status = `🏆 ${escapeHtml(game.winner)} 赢了！`;
+function reloadIfNeeded() {
+  if (game.bullets.length === 0) {
+    game.bullets = newBullets();
+    const c = countBullets(game.bullets);
+    pushLog(`🔁 弹巢打空，重新装填 10 发：实弹 ${c.live}(红${c.red}) / 哑弹 ${c.dud} / 空包 ${c.blank}`);
+    game.players.forEach(p => {
+      if (p.hp > 0) giveItems(p, 1);
+    });
+    pushLog('🎒 所有存活玩家各获得 1 个随机道具');
   }
-  $('statusInfo').innerHTML = status;
-
-  const actionsEl = $('actions');
-  actionsEl.innerHTML = '';
-  if (game.phase === 'playing') {
-    if (isMyTurn) {
-      if (game.awaitingChoice) {
-        actionsEl.innerHTML = `
-          <button class="big-btn" onclick="doAction('continue')">继续开枪</button>
-          <button class="big-btn secondary" onclick="doAction('pass')">交给下一位</button>`;
-      } else {
-        actionsEl.innerHTML = `<button class="big-btn" onclick="doAction('shoot')">🔫 朝自己开枪</button>`;
-      }
-    } else {
-      actionsEl.innerHTML = `<button class="big-btn secondary" disabled>等待 ${escapeHtml(game.players[game.turn].name)}...</button>`;
-    }
-  } else if (game.phase === 'over') {
-    if (peerRole === 'host') {
-      actionsEl.innerHTML = `<button class="big-btn" onclick="doAction('restart')">再来一局</button>`;
-    } else {
-      actionsEl.innerHTML = `<div class="info">等待房主重新开始...</div>`;
-    }
-  }
-
-  $('log').innerHTML = game.log.slice().reverse()
-    .map(l => `<div>${escapeHtml(l)}</div>`).join('');
+  game.peek = null;
 }
 
-window.addEventListener('pagehide', () => {
-  if (mqttClient && mqttClient.connected && topic && myKey) {
-    try {
-      mqttClient.publish(topic, JSON.stringify({ type: 'leave', sender: myKey, name: myName }), { qos: 1 });
-    } catch {}
+function applyDamage(target, baseDamage, attacker, isSelf) {
+  let dmg = baseDamage;
+  if (game.sawActive) {
+    dmg *= 2;
+    pushLog('🪚 手锯生效：本次伤害翻倍！');
+    game.sawActive = false;
   }
-});
-</script>
-</body>
-</html>
+  if (!isSelf && attacker && attacker.role === 'gambler' && attacker.gamblerBonus) {
+    dmg += 1;
+    attacker.gamblerBonus = false;
+    pushLog('🎲 赌徒加成：伤害 +1');
+  }
+  if (isSelf && target.role === 'lucky' && target.luckyShield) {
+    target.luckyShield = false;
+    pushLog(`🍀 ${target.name} 的幸运护盾挡下了这次实弹！`);
+    return 0;
+  }
+  target.hp = Math.max(0, target.hp - dmg);
+  if (!isSelf && attacker && attacker.role === 'maniac' && dmg > 0) {
+    if (attacker.hp < attacker.maxHp) {
+      attacker.hp = Math.min(attacker.maxHp, attacker.hp + 1);
+      pushLog(`🧛 ${attacker.name} 疯子吸血：回复 1 血`);
+    }
+  }
+  return dmg;
+}
+
+function checkGameOver() {
+  if (aliveCount() <= 1) {
+    const w = game.players.find(p => p.hp > 0);
+    game.phase = 'over';
+    game.winner = w ? w.name : '—';
+    game.awaitingChoice = false;
+    pushLog(`🏆 ${game.winner} 赢了！`);
+    return true;
+  }
+  return false;
+}
+
+// ========== 动作处理 ==========
+function processAction(action, playerKey) {
+  if (!game || game.phase !== 'playing') return;
+  if (!action || !action.kind) return;
+  const cur = game.players[game.turn];
+  if (!cur || cur.key !== playerKey) return;
+
+  // 等待继续/交给时，只接受 continue 或 pass
+  if (game
