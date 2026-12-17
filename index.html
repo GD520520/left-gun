@@ -1,5 +1,737 @@
 <!DOCTYPE html>
-<html><head><meta charset="UTF-8"><title>测试</title></head>
-<body style="background:#111;color:#0f0;font-size:30px;text-align:center;padding-top:40vh;">
-✅ 部署成功！
-</body></html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>左轮对决 · 5人联机</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #0d0d12; color: #e8e8ee; min-height: 100vh;
+    display: flex; justify-content: center; padding: 16px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .app { width: 100%; max-width: 460px; }
+  h1 { font-size: 22px; text-align: center; margin-bottom: 16px; color: #ff6b6b; letter-spacing: 2px; }
+  .card { background: #1a1a22; border: 1px solid #2a2a36; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  .row { display: flex; gap: 8px; }
+  input {
+    flex: 1; background: #0d0d12; border: 1px solid #2a2a36; border-radius: 8px;
+    padding: 10px; color: #e8e8ee; font-size: 15px; outline: none; min-width: 0;
+  }
+  input:focus { border-color: #ff6b6b; }
+  button {
+    background: #ff6b6b; border: none; border-radius: 8px; padding: 10px 16px;
+    color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+    transition: opacity .15s; white-space: nowrap;
+  }
+  button:active { opacity: .7; }
+  button:disabled { opacity: .3; cursor: not-allowed; }
+  button.secondary { background: #3a3a4a; }
+  .info { font-size: 14px; color: #a0a0b0; text-align: center; line-height: 1.6; }
+  .bullet-info { display: flex; gap: 16px; justify-content: center; font-size: 14px; flex-wrap: wrap; }
+  .live { color: #ff6b6b; font-weight: 600; }
+  .blank { color: #4ade80; font-weight: 600; }
+  .log { font-size: 13px; color: #a0a0b0; max-height: 150px; overflow-y: auto; line-height: 1.7; word-break: break-all; }
+  .actions { display: flex; gap: 8px; flex-direction: column; }
+  .big-btn { width: 100%; padding: 16px; font-size: 17px; }
+  .hidden { display: none !important; }
+  .room-id { font-family: monospace; font-size: 26px; color: #ffd166; font-weight: 700; letter-spacing: 4px; }
+
+  .players-list { display: flex; flex-direction: column; gap: 6px; }
+  .player-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 12px; border-radius: 8px;
+    background: #1a1a22; border: 2px solid transparent;
+    transition: all .2s;
+  }
+  .player-row.me { border-color: #4ade80; }
+  .player-row.active { border-color: #ff6b6b; background: #2a1a22; box-shadow: 0 0 12px rgba(255,107,107,.25); }
+  .player-row.dead { opacity: .4; }
+  .player-row .name { font-size: 14px; color: #d0d0e0; word-break: break-all; }
+  .player-row .hp { font-size: 15px; letter-spacing: 1px; flex-shrink: 0; margin-left: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🔫 左轮对决 · 5人</h1>
+
+  <!-- 大厅 -->
+  <div id="lobby" class="card">
+    <div class="row" style="margin-bottom: 10px;">
+      <input id="nameInput" placeholder="你的名字" maxlength="8">
+    </div>
+    <div class="row" style="margin-bottom: 10px;">
+      <button id="createBtn" style="flex:1;">创建房间</button>
+    </div>
+    <div class="row">
+      <input id="roomInput" placeholder="输入 4 位房间号" maxlength="4" inputmode="numeric">
+      <button id="joinBtn" class="secondary">加入</button>
+    </div>
+    <div id="lobbyStatus" class="info" style="margin-top: 12px;"></div>
+  </div>
+
+  <!-- 房间区域 -->
+  <div id="roomSection" class="hidden">
+    <div class="card" style="text-align:center;">
+      <div class="info" style="margin-bottom:4px;">房间号</div>
+      <div class="room-id" id="roomIdDisplay"></div>
+    </div>
+
+    <!-- 等待阶段 -->
+    <div id="waitingSection">
+      <div class="card">
+        <div class="info" style="margin-bottom:10px;">
+          玩家 <span id="playerCount">0</span> / 5
+        </div>
+        <div id="waitingPlayers" class="players-list"></div>
+      </div>
+      <div class="card">
+        <button id="startBtn" class="big-btn">开始游戏</button>
+        <div id="waitingHint" class="info" style="margin-top:8px;"></div>
+      </div>
+    </div>
+
+    <!-- 游戏阶段 -->
+    <div id="gameSection" class="hidden">
+      <div class="card"><div id="players" class="players-list"></div></div>
+      <div class="card"><div class="bullet-info" id="bulletInfo"></div></div>
+      <div class="card"><div class="info" id="statusInfo"></div></div>
+      <div class="card"><div class="actions" id="actions"></div></div>
+      <div class="card"><div class="log" id="log"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// ========== 规则配置（想改直接改数字） ==========
+const CONFIG = {
+  START_HP: 3,        // 每人初始血量
+  BULLET_COUNT: 6,    // 弹巢容量
+  LIVE_COUNT: 2,      // 实弹数量
+  BLANK_COUNT: 4,     // 空包数量
+  MAX_PLAYERS: 5,     // 最多人数
+  MIN_PLAYERS: 2      // 最少开始人数
+};
+// 5 人觉得慢，把下面注释去掉：
+// CONFIG.START_HP = 2; CONFIG.LIVE_COUNT = 3; CONFIG.BLANK_COUNT = 3;
+
+// ========== 全局状态 ==========
+let peerRole = null;    // 'host' 或 'player'
+let roomId = null;
+let myKey = null;
+let myName = '';
+let mqttClient = null;
+let topic = null;
+let playersList = [];
+let game = null;
+let myIndex = -1;
+let lastSeen = {};
+let heartbeatTimer = null;
+let offlineTimer = null;
+let joinedSuccessfully = false;
+let receivedHost = false;
+
+// ========== 工具函数 ==========
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function newBullets() {
+  const arr = [];
+  for (let i = 0; i < CONFIG.LIVE_COUNT; i++) arr.push('live');
+  for (let i = 0; i < CONFIG.BLANK_COUNT; i++) arr.push('blank');
+  while (arr.length < CONFIG.BULLET_COUNT) arr.push('blank');
+  return shuffle(arr);
+}
+function pushLog(text) {
+  if (!game) return;
+  game.log.push(text);
+  if (game.log.length > 80) game.log = game.log.slice(-80);
+}
+function aliveCount() {
+  return game.players.filter(p => p.hp > 0).length;
+}
+function nextAliveIndex(from) {
+  const n = game.players.length;
+  for (let i = 1; i <= n; i++) {
+    const idx = (from + i) % n;
+    if (game.players[idx].hp > 0) return idx;
+  }
+  return from;
+}
+
+// ========== 加载 MQTT 组件（国内 CDN + 备用） ==========
+function loadMqttScript() {
+  return new Promise((resolve, reject) => {
+    const urls = [
+      'https://cdn.bootcdn.net/ajax/libs/mqtt/4.3.7/mqtt.min.js',
+      'https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js',
+      'https://cdn.jsdelivr.net/npm/mqtt@4.3.7/dist/mqtt.min.js'
+    ];
+    let i = 0;
+    function tryNext() {
+      if (window.mqtt) return resolve();
+      if (i >= urls.length) return reject(new Error('联机组件加载失败'));
+      const s = document.createElement('script');
+      s.src = urls[i++];
+      s.onload = () => resolve();
+      s.onerror = () => tryNext();
+      document.head.appendChild(s);
+    }
+    tryNext();
+  });
+}
+
+let mqttReadyPromise = null;
+function ensureMqtt() {
+  if (mqttClient && mqttClient.connected) return Promise.resolve(mqttClient);
+  if (mqttReadyPromise) return mqttReadyPromise;
+
+  mqttReadyPromise = loadMqttScript().then(() => {
+    return new Promise((resolve, reject) => {
+      const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+        clientId: 'lrgd_' + Math.random().toString(16).slice(2, 10),
+        clean: true,
+        connectTimeout: 10000,
+        reconnectPeriod: 3000
+      });
+      let done = false;
+      client.on('connect', () => {
+        if (!done) { done = true; mqttClient = client; resolve(client); }
+      });
+      client.on('error', err => {
+        console.error('MQTT error', err);
+        if (!done) { done = true; mqttReadyPromise = null; reject(err); }
+      });
+    });
+  }).catch(err => {
+    mqttReadyPromise = null;
+    throw err;
+  });
+
+  return mqttReadyPromise;
+}
+
+// ========== 界面切换 ==========
+function showRoomUI() {
+  $('lobby').classList.add('hidden');
+  $('roomSection').classList.remove('hidden');
+}
+function showWaitingUI() {
+  $('waitingSection').classList.remove('hidden');
+  $('gameSection').classList.add('hidden');
+}
+function showGameUI() {
+  $('waitingSection').classList.add('hidden');
+  $('gameSection').classList.remove('hidden');
+}
+function resetToLobby() {
+  clearInterval(heartbeatTimer);
+  clearInterval(offlineTimer);
+  $('roomSection').classList.add('hidden');
+  $('lobby').classList.remove('hidden');
+  $('lobbyStatus').textContent = '';
+}
+
+// ========== 创建房间（房主） ==========
+$('createBtn').onclick = async () => {
+  myName = $('nameInput').value.trim();
+  if (!myName) return alert('先输入名字');
+
+  $('lobbyStatus').textContent = '正在连接联机服务器...';
+  try {
+    const client = await ensureMqtt();
+
+    roomId = String(Math.floor(1000 + Math.random() * 9000));
+    topic = 'lrgd520520/room/' + roomId;
+    peerRole = 'host';
+    myKey = 'p_' + Math.random().toString(36).slice(2, 9);
+    playersList = [{ key: myKey, name: myName, ts: Date.now() }];
+    lastSeen = { [myKey]: Date.now() };
+    game = null;
+    myIndex = 0;
+
+    client.removeAllListeners('message');
+    client.on('message', (t, payload) => {
+      if (t !== topic) return;
+      let msg;
+      try { msg = JSON.parse(payload.toString()); } catch { return; }
+      handleHostMessage(msg);
+    });
+
+    client.subscribe(topic, { qos: 1 }, err => {
+      if (err) {
+        $('lobbyStatus').textContent = '订阅房间失败，请重试';
+        return;
+      }
+      $('lobbyStatus').textContent = '';
+      showRoomUI();
+      $('roomIdDisplay').textContent = roomId;
+      showWaitingUI();
+      broadcastLobby();
+      startTimers();
+    });
+  } catch (e) {
+    $('lobbyStatus').textContent = '连接失败：' + e.message + '，请重试';
+  }
+};
+
+// ========== 加入房间（玩家） ==========
+$('joinBtn').onclick = async () => {
+  myName = $('nameInput').value.trim();
+  const num = $('roomInput').value.trim();
+  if (!myName) return alert('先输入名字');
+  if (!/^\d{4}$/.test(num)) return alert('房间号是 4 位数字');
+
+  $('lobbyStatus').textContent = '正在连接房间...';
+  try {
+    const client = await ensureMqtt();
+
+    roomId = num;
+    topic = 'lrgd520520/room/' + roomId;
+    peerRole = 'player';
+    myKey = 'p_' + Math.random().toString(36).slice(2, 9);
+    playersList = [];
+    game = null;
+    joinedSuccessfully = false;
+    receivedHost = false;
+
+    client.removeAllListeners('message');
+    client.on('message', (t, payload) => {
+      if (t !== topic) return;
+      let msg;
+      try { msg = JSON.parse(payload.toString()); } catch { return; }
+      handlePlayerMessage(msg);
+    });
+
+    client.subscribe(topic, { qos: 1 }, err => {
+      if (err) {
+        $('lobbyStatus').textContent = '连接失败，请重试';
+        return;
+      }
+      client.publish(topic, JSON.stringify({ type: 'join', playerKey: myKey, name: myName, ts: Date.now() }), { qos: 1 });
+      client.publish(topic, JSON.stringify({ type: 'sync_request', sender: myKey }), { qos: 1 });
+      startTimers();
+    });
+
+    setTimeout(() => {
+      if (!receivedHost && !joinedSuccessfully) {
+        $('lobbyStatus').textContent = '连不上房间：房间号不存在，或房主还没创建 / 已离线';
+        try { client.unsubscribe(topic); } catch {}
+      }
+    }, 4000);
+  } catch (e) {
+    $('lobbyStatus').textContent = '连接失败：' + e.message + '，请重试';
+  }
+};
+
+// ========== 房主消息处理 ==========
+function handleHostMessage(msg) {
+  if (msg.fromHost) return; // 忽略自己广播的回声
+
+  if (msg.type === 'heartbeat' && msg.sender) {
+    lastSeen[msg.sender] = Date.now();
+    return;
+  }
+
+  if (msg.type === 'leave' && msg.sender) {
+    if (!game) {
+      playersList = playersList.filter(p => p.key !== msg.sender);
+      broadcastLobby();
+    } else if (game.phase === 'playing') {
+      const p = game.players.find(x => x.key === msg.sender);
+      if (p && p.hp > 0) {
+        p.hp = 0;
+        pushLog(`💀 ${p.name} 已退出，被淘汰`);
+        if (aliveCount() <= 1) {
+          const w = game.players.find(x => x.hp > 0);
+          game.phase = 'over';
+          game.winner = w ? w.name : '—';
+          pushLog(`🏆 ${game.winner} 赢了！`);
+        } else if (game.players[game.turn] && game.players[game.turn].key === msg.sender) {
+          game.turn = nextAliveIndex(game.turn);
+        }
+        broadcastState();
+      }
+    }
+    return;
+  }
+
+  if (msg.type === 'sync_request') {
+    if (game) broadcastState();
+    else broadcastLobby();
+    return;
+  }
+
+  if (msg.type === 'join') {
+    const key = msg.playerKey;
+    const name = msg.name || '玩家';
+    lastSeen[key] = Date.now();
+
+    if (game) {
+      publishToRoom({
+        type: 'join_rejected',
+        fromHost: true,
+        target: key,
+        reason: game.phase === 'playing' ? '游戏已开始，无法中途加入' : '本局已结束，请等房主重开房间'
+      });
+      return;
+    }
+    if (playersList.some(p => p.key === key)) {
+      broadcastLobby();
+      return;
+    }
+    if (playersList.length >= CONFIG.MAX_PLAYERS) {
+      publishToRoom({
+        type: 'join_rejected',
+        fromHost: true,
+        target: key,
+        reason: '房间已满（最多 5 人）'
+      });
+      return;
+    }
+    playersList.push({ key, name, ts: Date.now() });
+    broadcastLobby();
+    return;
+  }
+
+  if (msg.type === 'action' && msg.sender && msg.action) {
+    processAction(msg.action, msg.sender);
+  }
+}
+
+// ========== 玩家消息处理 ==========
+function handlePlayerMessage(msg) {
+  if (msg.type === 'join_rejected' && msg.target === myKey) {
+    receivedHost = true;
+    alert(msg.reason || '无法加入房间');
+    cleanupPlayer();
+    return;
+  }
+  if (!msg.fromHost) return;
+
+  if (msg.type === 'lobby') {
+    receivedHost = true;
+    playersList = msg.playersList || [];
+    if (playersList.some(p => p.key === myKey)) {
+      joinedSuccessfully = true;
+      showRoomUI();
+      $('roomIdDisplay').textContent = msg.roomId;
+      if (!game) showWaitingUI();
+      renderWaitingRoom();
+    } else if (joinedSuccessfully) {
+      alert('你已被移出房间');
+      cleanupPlayer();
+    }
+    return;
+  }
+
+  if (msg.type === 'state') {
+    receivedHost = true;
+    game = msg.game;
+    myIndex = game.players.findIndex(p => p.key === myKey);
+    if (myIndex === -1) {
+      alert('你不在本局游戏中');
+      cleanupPlayer();
+      return;
+    }
+    showRoomUI();
+    $('roomIdDisplay').textContent = roomId;
+    showGameUI();
+    render();
+  }
+}
+
+function cleanupPlayer() {
+  clearInterval(heartbeatTimer);
+  clearInterval(offlineTimer);
+  if (mqttClient && topic) {
+    try { mqttClient.unsubscribe(topic); } catch {}
+  }
+  game = null;
+  playersList = [];
+  resetToLobby();
+}
+
+function publishToRoom(obj) {
+  if (!mqttClient || !topic) return;
+  mqttClient.publish(topic, JSON.stringify(obj), { qos: 1 });
+}
+function broadcastLobby() {
+  if (peerRole !== 'host' || !mqttClient || !topic) return;
+  playersList.sort((a, b) => a.ts - b.ts);
+  publishToRoom({ type: 'lobby', fromHost: true, roomId, playersList });
+  renderWaitingRoom();
+}
+function broadcastState() {
+  if (peerRole !== 'host' || !mqttClient || !topic || !game) return;
+  publishToRoom({ type: 'state', fromHost: true, game });
+  myIndex = game.players.findIndex(p => p.key === myKey);
+  render();
+}
+
+// ========== 心跳与掉线检查 ==========
+function startTimers() {
+  clearInterval(heartbeatTimer);
+  clearInterval(offlineTimer);
+
+  heartbeatTimer = setInterval(() => {
+    if (!mqttClient || !topic) return;
+    lastSeen[myKey] = Date.now();
+    publishToRoom({ type: 'heartbeat', sender: myKey, name: myName });
+  }, 3000);
+
+  if (peerRole === 'host') {
+    offlineTimer = setInterval(() => {
+      if (!mqttClient || !topic) return;
+      const now = Date.now();
+
+      if (!game) {
+        const before = playersList.length;
+        playersList = playersList.filter(p => p.key === myKey || (now - (lastSeen[p.key] || 0) < 15000));
+        if (playersList.length !== before) broadcastLobby();
+      } else if (game.phase === 'playing') {
+        let changed = false;
+        game.players.forEach(p => {
+          if (p.key !== myKey && p.hp > 0 && now - (lastSeen[p.key] || 0) > 45000) {
+            p.hp = 0;
+            pushLog(`💀 ${p.name} 掉线超时，自动淘汰`);
+            changed = true;
+          }
+        });
+        if (changed) {
+          if (aliveCount() <= 1) {
+            const w = game.players.find(x => x.hp > 0);
+            game.phase = 'over';
+            game.winner = w ? w.name : '—';
+            pushLog(`🏆 ${game.winner} 赢了！`);
+          } else if (game.players[game.turn] && game.players[game.turn].hp <= 0) {
+            game.turn = nextAliveIndex(game.turn);
+          }
+          broadcastState();
+        }
+      }
+    }, 3000);
+  }
+}
+
+// ========== 房主开始游戏 ==========
+$('startBtn').onclick = () => {
+  if (peerRole !== 'host') return;
+  playersList.sort((a, b) => a.ts - b.ts);
+  if (playersList.length < CONFIG.MIN_PLAYERS) {
+    alert('至少需要 ' + CONFIG.MIN_PLAYERS + ' 名玩家');
+    return;
+  }
+  game = {
+    phase: 'playing',
+    players: playersList.map(p => ({ key: p.key, name: p.name, hp: CONFIG.START_HP })),
+    turn: 0,
+    bullets: newBullets(),
+    awaitingChoice: false,
+    winner: null,
+    log: [`🎲 游戏开始！${playersList.length} 名玩家，每人 ${CONFIG.START_HP} 血，弹巢 ${CONFIG.BULLET_COUNT} 发（${CONFIG.LIVE_COUNT} 实弹 / ${CONFIG.BLANK_COUNT} 空包）`]
+  };
+  broadcastState();
+};
+
+// ========== 房主处理动作 ==========
+function processAction(type, playerKey) {
+  if (!game || game.phase !== 'playing') return;
+  const cur = game.players[game.turn];
+  if (!cur || cur.key !== playerKey) return;
+
+  if (type === 'shoot') {
+    if (game.awaitingChoice) return;
+    const bullet = game.bullets.shift();
+    if (bullet === 'live') {
+      cur.hp--;
+      pushLog(`💥 ${cur.name} 朝自己开了一枪 —— 实弹！扣 1 血`);
+      if (cur.hp <= 0) {
+        pushLog(`💀 ${cur.name} 被淘汰！`);
+        if (aliveCount() <= 1) {
+          const w = game.players.find(p => p.hp > 0);
+          game.phase = 'over';
+          game.winner = w ? w.name : '—';
+          pushLog(`🏆 ${game.winner} 赢了！`);
+          broadcastState();
+          return;
+        }
+        game.turn = nextAliveIndex(game.turn);
+        broadcastState();
+        return;
+      }
+    } else {
+      pushLog(`🌬️ ${cur.name} 朝自己开了一枪 —— 空包`);
+    }
+    if (game.bullets.length === 0) {
+      game.bullets = newBullets();
+      pushLog(`🔁 弹巢打空，重新装填（${CONFIG.LIVE_COUNT} 实弹 / ${CONFIG.BLANK_COUNT} 空包）`);
+    }
+    game.awaitingChoice = true;
+    broadcastState();
+  }
+  else if (type === 'continue') {
+    if (!game.awaitingChoice) return;
+    pushLog(`🔁 ${cur.name} 选择继续`);
+    game.awaitingChoice = false;
+    broadcastState();
+  }
+  else if (type === 'pass') {
+    if (!game.awaitingChoice) return;
+    const next = nextAliveIndex(game.turn);
+    game.awaitingChoice = false;
+    game.turn = next;
+    pushLog(`➡️ ${cur.name} 把枪交给了 ${game.players[next].name}`);
+    broadcastState();
+  }
+}
+
+function restartGame() {
+  if (!game || game.phase !== 'over') return;
+  const now = Date.now();
+  const alive = game.players.filter(p => p.key === myKey || (now - (lastSeen[p.key] || 0) < 60000));
+  if (alive.length < CONFIG.MIN_PLAYERS) {
+    alert('在线玩家不足 2 人，无法重新开始');
+    return;
+  }
+  game = {
+    phase: 'playing',
+    players: alive.map(p => ({ key: p.key, name: p.name, hp: CONFIG.START_HP })),
+    turn: 0,
+    bullets: newBullets(),
+    awaitingChoice: false,
+    winner: null,
+    log: [`🎲 新的一局开始！${alive.length} 名玩家，每人 ${CONFIG.START_HP} 血`]
+  };
+  broadcastState();
+}
+
+// ========== 动作入口 ==========
+window.doAction = function(type) {
+  if (!mqttClient || !topic) return;
+  if (peerRole === 'host') {
+    if (type === 'restart') restartGame();
+    else processAction(type, myKey);
+  } else {
+    document.querySelectorAll('#actions button').forEach(b => b.disabled = true);
+    publishToRoom({ type: 'action', sender: myKey, action: type });
+  }
+};
+
+// ========== 等待房间渲染 ==========
+function renderWaitingRoom() {
+  $('playerCount').textContent = playersList.length;
+
+  if (peerRole === 'host') {
+    $('startBtn').style.display = playersList.length >= CONFIG.MIN_PLAYERS ? 'block' : 'none';
+    $('waitingHint').textContent = playersList.length < CONFIG.MIN_PLAYERS
+      ? `至少 ${CONFIG.MIN_PLAYERS} 人才能开始，把房间号发给朋友吧`
+      : '人齐了，点上面按钮开始';
+  } else {
+    $('startBtn').style.display = 'none';
+    $('waitingHint').textContent = '等待房主开始游戏...';
+  }
+
+  $('waitingPlayers').innerHTML = playersList.map((p, idx) => {
+    const isMe = p.key === myKey;
+    const tag = idx === 0 ? ' 👑' : '';
+    return `<div class="player-row ${isMe ? 'me' : ''}">
+      <span class="name">${escapeHtml(p.name)}${isMe ? ' (你)' : ''}${tag}</span>
+      <span class="hp">${isMe ? '—' : ''}</span>
+    </div>`;
+  }).join('');
+}
+
+// ========== 游戏渲染 ==========
+function render() {
+  if (!game) return;
+
+  $('players').innerHTML = game.players.map((p, i) => {
+    const isMe = p.key === myKey;
+    const isActive = game.phase === 'playing' && i === game.turn;
+    const isDead = p.hp <= 0;
+    let cls = 'player-row';
+    if (isMe) cls += ' me';
+    if (isActive) cls += ' active';
+    if (isDead) cls += ' dead';
+    return `<div class="${cls}">
+      <span class="name">${escapeHtml(p.name)}${isMe ? ' (你)' : ''}${isDead ? ' 💀' : ''}</span>
+      <span class="hp">${p.hp > 0 ? '❤️'.repeat(p.hp) : '—'}</span>
+    </div>`;
+  }).join('');
+
+  const liveLeft = game.bullets.filter(b => b === 'live').length;
+  const blankLeft = game.bullets.filter(b => b === 'blank').length;
+  $('bulletInfo').innerHTML = `
+    <span>弹巢 ${game.bullets.length} 发</span>
+    <span class="live">实弹 ${liveLeft}</span>
+    <span class="blank">空包 ${blankLeft}</span>`;
+
+  let status = '';
+  const isMyTurn = game.phase === 'playing' && game.turn === myIndex;
+  if (game.phase === 'playing') {
+    const cur = game.players[game.turn];
+    if (game.awaitingChoice) {
+      status = isMyTurn
+        ? '刚刚开了一枪。继续开枪，还是交给下一位？'
+        : `等待 ${escapeHtml(cur.name)} 选择...`;
+    } else {
+      status = isMyTurn
+        ? '🎯 轮到你了，朝自己开一枪吧'
+        : `⏳ 等待 ${escapeHtml(cur.name)} 开枪...`;
+    }
+  } else if (game.phase === 'over') {
+    status = `🏆 ${escapeHtml(game.winner)} 赢了！`;
+  }
+  $('statusInfo').innerHTML = status;
+
+  const actionsEl = $('actions');
+  actionsEl.innerHTML = '';
+  if (game.phase === 'playing') {
+    if (isMyTurn) {
+      if (game.awaitingChoice) {
+        actionsEl.innerHTML = `
+          <button class="big-btn" onclick="doAction('continue')">继续开枪</button>
+          <button class="big-btn secondary" onclick="doAction('pass')">交给下一位</button>`;
+      } else {
+        actionsEl.innerHTML = `<button class="big-btn" onclick="doAction('shoot')">🔫 朝自己开枪</button>`;
+      }
+    } else {
+      actionsEl.innerHTML = `<button class="big-btn secondary" disabled>等待 ${escapeHtml(game.players[game.turn].name)}...</button>`;
+    }
+  } else if (game.phase === 'over') {
+    if (peerRole === 'host') {
+      actionsEl.innerHTML = `<button class="big-btn" onclick="doAction('restart')">再来一局</button>`;
+    } else {
+      actionsEl.innerHTML = `<div class="info">等待房主重新开始...</div>`;
+    }
+  }
+
+  $('log').innerHTML = game.log.slice().reverse()
+    .map(l => `<div>${escapeHtml(l)}</div>`).join('');
+}
+
+// 退出页面时通知房间
+window.addEventListener('pagehide', () => {
+  if (mqttClient && mqttClient.connected && topic && myKey) {
+    try {
+      mqttClient.publish(topic, JSON.stringify({ type: 'leave', sender: myKey }), { qos: 1 });
+    } catch {}
+  }
+});
+</script>
+</body>
+</html>
