@@ -895,4 +895,369 @@ function applyDamage(target, baseDamage, attacker, isSelf) {
     pushLog('🪚 手锯生效：本次伤害翻倍！');
     game.sawActive = false;
   }
-  if (!isS
+  if (!isSelf && attacker && attacker.role === 'gambler' && attacker.gamblerBonus) {
+    dmg += 1;
+    attacker.gamblerBonus = false;
+    pushLog('🎲 赌徒加成：伤害 +1');
+  }
+  if (isSelf && target.role === 'lucky' && target.luckyShield) {
+    target.luckyShield = false;
+    pushLog(`🍀 ${target.name} 的幸运护盾挡下了这次实弹！`);
+    return 0;
+  }
+  target.hp = Math.max(0, target.hp - dmg);
+  if (!isSelf && attacker && attacker.role === 'maniac' && dmg > 0) {
+    if (attacker.hp < attacker.maxHp) {
+      attacker.hp = Math.min(attacker.maxHp, attacker.hp + 1);
+      pushLog(`🧛 ${attacker.name} 疯子吸血：回复 1 血`);
+    }
+  }
+  return dmg;
+}
+
+function checkGameOver() {
+  if (aliveCount() <= 1) {
+    const w = game.players.find(p => p.hp > 0);
+    game.phase = 'over';
+    game.winner = w ? w.name : '—';
+    game.awaitingChoice = false;
+    pushLog(`🏆 ${game.winner} 赢了！`);
+    return true;
+  }
+  return false;
+}
+
+function processAction(action, playerKey) {
+  if (!game || game.phase !== 'playing') return;
+  if (!action || !action.kind) return;
+  const cur = game.players[game.turn];
+  if (!cur || cur.key !== playerKey) return;
+
+  if (game.awaitingChoice) {
+    if (action.kind === 'continue') {
+      pushLog(`🔁 ${cur.name} 选择继续开枪`);
+      game.awaitingChoice = false;
+      if (cur.role === 'gambler') cur.gamblerBonus = true;
+      broadcastState();
+    } else if (action.kind === 'pass') {
+      const prevName = cur.name;
+      advanceTurn();
+      pushLog(`➡️ ${prevName} 把枪交给了 ${game.players[game.turn].name}`);
+      broadcastState();
+    }
+    return;
+  }
+
+  if (action.kind === 'item') {
+    useItem(cur, action.item);
+    return;
+  }
+  if (action.kind === 'shoot') {
+    doShoot(cur, action.target || 'self');
+    return;
+  }
+  if (action.kind === 'gamble') {
+    doGamble(cur);
+    return;
+  }
+}
+
+function useItem(player, itemId) {
+  const idx = player.items.indexOf(itemId);
+  if (idx === -1) return;
+  player.items.splice(idx, 1);
+
+  if (itemId === 'magnifier') {
+    const nextBullet = game.bullets[0];
+    game.peek = { key: player.key, bullet: nextBullet, id: 'pk_' + Date.now() };
+    pushLog(`🔍 ${player.name} 使用了放大镜`);
+  }
+  else if (itemId === 'cigarette') {
+    if (player.hp < player.maxHp) {
+      player.hp++;
+      pushLog(`🚬 ${player.name} 抽了根烟，回复 1 血`);
+    } else {
+      pushLog(`🚬 ${player.name} 抽了根烟，但血量已满`);
+    }
+  }
+  else if (itemId === 'cuffs') {
+    const nextIdx = nextAliveIndex(game.turn);
+    if (game.players[nextIdx] && game.players[nextIdx].key !== player.key) {
+      game.cuffedKey = game.players[nextIdx].key;
+      pushLog(`⛓️ ${player.name} 用手铐锁住了 ${game.players[nextIdx].name}`);
+    } else {
+      pushLog(`⛓️ ${player.name} 用了手铐，但没找到目标`);
+    }
+  }
+  else if (itemId === 'beer') {
+    if (game.bullets.length > 0) {
+      const b = game.bullets.shift();
+      pushLog(`🍺 ${player.name} 退出一发子弹：${bulletLabel(b)}`);
+      if (game.bullets.length === 0) {
+        game.bullets = newBullets();
+        const c = countBullets(game.bullets);
+        pushLog(`🔁 弹巢打空，重新装填：实弹 ${c.live}(红${c.red}) / 哑弹 ${c.dud} / 空包 ${c.blank}`);
+      }
+    }
+    game.peek = null;
+  }
+  else if (itemId === 'saw') {
+    game.sawActive = true;
+    pushLog(`🪚 ${player.name} 装上了手锯，下一枪伤害翻倍`);
+  }
+  else if (itemId === 'reroll') {
+    game.bullets = shuffle(game.bullets);
+    pushLog(`🔄 ${player.name} 转动了弹巢，剩余子弹重新洗牌`);
+    game.peek = null;
+  }
+  broadcastState();
+}
+
+function doShoot(cur, target) {
+  if (game.bullets.length === 0) reloadIfNeeded();
+  const bullet = game.bullets.shift();
+  const shotId = 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+  const isSelf = (target === 'self');
+
+  if (isSelf) {
+    if (isLiveBullet(bullet)) {
+      const base = bullet === 'red' ? 2 : 1;
+      const dmg = applyDamage(cur, base, cur, true);
+      game.lastShot = { id: shotId, shooter: cur.name, bullet };
+      pushLog(`💥 ${cur.name} 朝自己开枪 —— ${bulletLabel(bullet)}！${dmg > 0 ? '扣 ' + dmg + ' 血' : '免伤'}`);
+      if (cur.hp <= 0) {
+        pushLog(`💀 ${cur.name} 被淘汰！`);
+        if (checkGameOver()) { reloadIfNeeded(); broadcastState(); return; }
+      }
+      advanceTurn();
+      reloadIfNeeded();
+      broadcastState();
+    } else {
+      game.lastShot = { id: shotId, shooter: cur.name, bullet };
+      pushLog(`🌬️ ${cur.name} 朝自己开枪 —— ${bulletLabel(bullet)}，安全`);
+      reloadIfNeeded();
+      game.awaitingChoice = true;
+      broadcastState();
+    }
+    return;
+  }
+
+  const targetPlayer = game.players.find(p => p.key === target && p.hp > 0);
+  if (!targetPlayer) {
+    pushLog('目标无效');
+    broadcastState();
+    return;
+  }
+
+  if (isLiveBullet(bullet)) {
+    const base = bullet === 'red' ? 2 : 1;
+    const dmg = applyDamage(targetPlayer, base, cur, false);
+    game.lastShot = { id: shotId, shooter: `${cur.name}→${targetPlayer.name}`, bullet };
+    pushLog(`💥 ${cur.name} 朝 ${targetPlayer.name} 开枪 —— ${bulletLabel(bullet)}！扣 ${dmg} 血`);
+    if (targetPlayer.hp <= 0) {
+      pushLog(`💀 ${targetPlayer.name} 被淘汰！`);
+      if (checkGameOver()) { reloadIfNeeded(); broadcastState(); return; }
+    }
+    advanceTurn();
+    reloadIfNeeded();
+    broadcastState();
+  } else {
+    game.lastShot = { id: shotId, shooter: `${cur.name}→${targetPlayer.name}`, bullet };
+    pushLog(`🌬️ ${cur.name} 朝 ${targetPlayer.name} 开枪 —— ${bulletLabel(bullet)}，没事发生`);
+    advanceTurn();
+    reloadIfNeeded();
+    broadcastState();
+  }
+}
+
+function doGamble(cur) {
+  const shots = [];
+  const count = Math.min(2, game.bullets.length);
+  for (let i = 0; i < count; i++) shots.push(game.bullets.shift());
+  if (shots.length === 0) return;
+
+  let totalDamage = 0;
+  let anyLive = false;
+  let bulletForFeedback = 'blank';
+
+  shots.forEach(b => {
+    if (isLiveBullet(b)) {
+      anyLive = true;
+      bulletForFeedback = b === 'red' ? 'red' : 'live';
+      totalDamage += (b === 'red' ? 2 : 1) * 2;
+    } else if (b === 'dud' && bulletForFeedback === 'blank') {
+      bulletForFeedback = 'dud';
+    }
+  });
+
+  const shotId = 'g_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+
+  if (anyLive) {
+    const actual = applyDamage(cur, totalDamage, cur, true);
+    game.lastShot = { id: shotId, shooter: cur.name + '(赌命)', bullet: bulletForFeedback };
+    pushLog(`🔥 ${cur.name} 赌命双倍，连扣两枪：中实弹！受到 ${actual} 点伤害`);
+    if (cur.hp <= 0) {
+      pushLog(`💀 ${cur.name} 赌命失败被淘汰！`);
+      if (checkGameOver()) { reloadIfNeeded(); broadcastState(); return; }
+    }
+    advanceTurn();
+    reloadIfNeeded();
+    broadcastState();
+  } else {
+    game.lastShot = { id: shotId, shooter: cur.name + '(赌命)', bullet: bulletForFeedback };
+    if (cur.hp < cur.maxHp) cur.hp++;
+    giveItems(cur, 1);
+    pushLog(`🔥 ${cur.name} 赌命成功！两发全空，回复 1 血并获得 1 个道具`);
+    advanceTurn();
+    reloadIfNeeded();
+    broadcastState();
+  }
+}
+
+window.doAction = function(payload) {
+  if (!mqttClient || !topic) return;
+  ensureAudio();
+  if (peerRole === 'host') {
+    if (payload.kind === 'restart') restartGame();
+    else processAction(payload, myKey);
+  } else {
+    document.querySelectorAll('#actions button, #myItemsBar button').forEach(b => b.disabled = true);
+    publishToRoom({ type: 'action', sender: myKey, action: payload });
+  }
+};
+
+function renderWaitingRoom() {
+  $('playerCount').textContent = playersList.length;
+  if (peerRole === 'host') {
+    $('startBtn').style.display = playersList.length >= CONFIG.MIN_PLAYERS ? 'block' : 'none';
+    $('waitingHint').textContent = playersList.length < CONFIG.MIN_PLAYERS
+      ? `至少 ${CONFIG.MIN_PLAYERS} 人才能开始，把房间号发给朋友吧`
+      : '人齐了，点上面按钮开始（角色和道具随机分配）';
+  } else {
+    $('startBtn').style.display = 'none';
+    $('waitingHint').textContent = '等待房主开始游戏...';
+  }
+  $('waitingPlayers').innerHTML = playersList.map((p, idx) => {
+    const isMe = p.key === myKey;
+    const tag = idx === 0 ? ' 👑' : '';
+    return `<div class="player-row ${isMe ? 'me' : ''}">
+      <span class="name">${escapeHtml(p.name)}${isMe ? ' (你)' : ''}${tag}</span>
+    </div>`;
+  }).join('');
+}
+
+function roleInfo(roleId) {
+  return ROLES.find(r => r.id === roleId) || { icon: '❓', name: '未知', desc: '' };
+}
+
+function render() {
+  if (!game) return;
+  handleShotFeedback();
+
+  $('players').innerHTML = game.players.map((p, i) => {
+    const isMe = p.key === myKey;
+    const isActive = game.phase === 'playing' && i === game.turn;
+    const isDead = p.hp <= 0;
+    const r = roleInfo(p.role);
+    const itemIcons = (p.items || []).map(id => ITEM_MAP[id]?.icon || '🎒').join('');
+    let cls = 'player-row';
+    if (isMe) cls += ' me';
+    if (isActive) cls += ' active';
+    if (isDead) cls += ' dead';
+    const cuffTag = game.cuffedKey === p.key ? ' ⛓️' : '';
+    return `<div class="${cls}">
+      <div class="left">
+        <span class="name">${escapeHtml(p.name)}${isMe ? ' (你)' : ''}${isDead ? ' 💀' : ''}${cuffTag}</span>
+        <span class="role">${r.icon} ${r.name}${isMe ? '：' + r.desc : ''}</span>
+        ${itemIcons ? `<span class="items-brief">道具：${itemIcons}</span>` : ''}
+      </div>
+      <span class="hp">${p.hp > 0 ? '❤️'.repeat(p.hp) : '—'}</span>
+    </div>`;
+  }).join('');
+
+  const cnt = countBullets(game.bullets);
+  $('bulletInfo').innerHTML = `
+    <span>弹巢 ${game.bullets.length} 发</span>
+    <span class="live">实弹 ${cnt.live}${cnt.red ? `(含红 ${cnt.red})` : ''}</span>
+    <span class="dud">哑弹 ${cnt.dud}</span>
+    <span class="blank">空包 ${cnt.blank}</span>
+    ${game.sawActive ? '<span class="red">🪚手锯已装</span>' : ''}`;
+
+  const me = game.players[myIndex];
+  const isMyTurn = game.phase === 'playing' && game.turn === myIndex;
+  const itemsCard = $('myItemsCard');
+  const itemsBar = $('myItemsBar');
+  if (me && me.items && me.items.length > 0 && isMyTurn && !game.awaitingChoice && game.phase === 'playing') {
+    itemsCard.classList.remove('hidden');
+    itemsBar.innerHTML = me.items.map((id, idx) => {
+      const info = ITEM_MAP[id];
+      return `<button class="item-btn" onclick="doAction({kind:'item', item:'${id}'})">
+        ${info.icon} ${info.name}
+      </button>`;
+    }).join('');
+  } else {
+    itemsCard.classList.add('hidden');
+    itemsBar.innerHTML = '';
+  }
+
+  let status = '';
+  if (game.phase === 'playing') {
+    const cur = game.players[game.turn];
+    if (game.awaitingChoice) {
+      status = isMyTurn
+        ? '刚刚开了一枪且安全。继续拿枪，还是交给下一位？'
+        : `等待 ${escapeHtml(cur.name)} 选择...`;
+    } else {
+      status = isMyTurn
+        ? '🎯 轮到你了：选择打自己 / 打别人 / 赌命，或先用道具'
+        : `⏳ 等待 ${escapeHtml(cur.name)} 行动...`;
+    }
+  } else if (game.phase === 'over') {
+    status = `🏆 ${escapeHtml(game.winner)} 赢了！`;
+  }
+  $('statusInfo').innerHTML = status;
+
+  const actionsEl = $('actions');
+  actionsEl.innerHTML = '';
+  if (game.phase === 'playing') {
+    if (isMyTurn) {
+      if (game.awaitingChoice) {
+        actionsEl.innerHTML = `
+          <button class="big-btn" onclick="doAction({kind:'continue'})">🔁 继续开枪</button>
+          <button class="big-btn secondary" onclick="doAction({kind:'pass'})">➡️ 交给下一位</button>`;
+      } else {
+        let html = `<button class="big-btn" onclick="doAction({kind:'shoot', target:'self'})">🔫 打自己</button>`;
+        const others = game.players.filter(p => p.key !== myKey && p.hp > 0);
+        if (others.length > 0) {
+          html += `<div class="target-grid" style="margin-top:6px;">` +
+            others.map(p => `<button class="big-btn secondary" onclick="doAction({kind:'shoot', target:'${p.key}'})">🎯 打 ${escapeHtml(p.name)}</button>`).join('') +
+            `</div>`;
+        }
+        html += `<button class="big-btn gamble" style="margin-top:6px;" onclick="doAction({kind:'gamble'})">🔥 赌命双倍（连扣两枪，全空回血给道具，中实弹双倍伤害）</button>`;
+        actionsEl.innerHTML = html;
+      }
+    } else {
+      actionsEl.innerHTML = `<button class="big-btn secondary" disabled>等待 ${escapeHtml(game.players[game.turn].name)}...</button>`;
+    }
+  } else if (game.phase === 'over') {
+    if (peerRole === 'host') {
+      actionsEl.innerHTML = `<button class="big-btn" onclick="doAction({kind:'restart'})">再来一局</button>`;
+    } else {
+      actionsEl.innerHTML = `<div class="info">等待房主重新开始...</div>`;
+    }
+  }
+
+  $('log').innerHTML = game.log.slice().reverse()
+    .map(l => `<div>${escapeHtml(l)}</div>`).join('');
+}
+
+window.addEventListener('pagehide', () => {
+  if (mqttClient && mqttClient.connected && topic && myKey) {
+    try {
+      mqttClient.publish(topic, JSON.stringify({ type: 'leave', sender: myKey, name: myName }), { qos: 1 });
+    } catch (e) {}
+  }
+});
+</script>
+</body>
+</html>
