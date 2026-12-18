@@ -2196,5 +2196,116 @@ window.addEventListener('pagehide',()=>{
   }
 });
 </script>
+<script>
+(function(){
+  var voiceMuted = true;
+  var prewarmPromise = null;
+
+  function prewarmVoiceNow(){
+    if(localAudioStream) return Promise.resolve(localAudioStream);
+    if(prewarmPromise) return prewarmPromise;
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.resolve(null);
+    prewarmPromise = navigator.mediaDevices.getUserMedia({
+      audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true},
+      video:false
+    }).then(function(stream){
+      localAudioStream = stream;
+      localAudioStream.getAudioTracks().forEach(function(t){ t.enabled = false; });
+      voiceMuted = true;
+      voiceOn = true;
+      window.updateVoiceButtons();
+      return stream;
+    }).catch(function(e){
+      prewarmPromise = null;
+      return null;
+    });
+    return prewarmPromise;
+  }
+
+  window.updateVoiceButtons = function(){
+    var b1 = document.getElementById('voiceBtn');
+    var b2 = document.getElementById('tVoiceBtn');
+    var st = document.getElementById('voiceStatus');
+    var txt = '🎙️ 开启麦克风';
+    var stTxt = '语音未开启：进房自动预热，点开启立刻说话';
+    if(localAudioStream){
+      if(voiceMuted){
+        txt = '🎙️ 点我立刻说话（已预热）';
+        stTxt = '✅ 麦克风已预热连接，当前静音；点一下立刻能说话';
+      }else{
+        txt = '🔇 正在说话（点我静音）';
+        stTxt = '🔊 你正在说话：其他人能听见你（点一下静音）';
+      }
+    }
+    if(b1) b1.textContent = txt;
+    if(b2) b2.textContent = txt;
+    if(st) st.textContent = stTxt;
+  };
+
+  window.toggleVoice = async function(){
+    ensureAudio();
+    if(!localAudioStream){
+      await prewarmVoiceNow();
+    }
+    if(!localAudioStream){
+      showModal('无法开启麦克风：请允许麦克风权限，或检查设备设置');
+      return;
+    }
+    if(voiceMuted){
+      voiceMuted = false;
+      voiceOn = true;
+      localAudioStream.getAudioTracks().forEach(function(t){ t.enabled = true; });
+      window.updateVoiceButtons();
+      if(getVoiceTopic() && getMyVoiceKey()){
+        var peers = getCurrentRoomPeers();
+        for(var i=0;i<peers.length;i++){
+          if(!sendPeers.has(peers[i].key)) sendVoiceOfferTo(peers[i].key, peers[i].name);
+        }
+        publishVoiceSignal({type:'rtc_query', sender:getMyVoiceKey(), name:getMyVoiceName()});
+      }
+    }else{
+      voiceMuted = true;
+      localAudioStream.getAudioTracks().forEach(function(t){ t.enabled = false; });
+      window.updateVoiceButtons();
+    }
+  };
+
+  window.announceVoiceQuery = function(){
+    prewarmVoiceNow().then(function(stream){
+      if(!stream || !getVoiceTopic() || !getMyVoiceKey()) return;
+      var peers = getCurrentRoomPeers();
+      for(var i=0;i<peers.length;i++){
+        sendVoiceOfferTo(peers[i].key, peers[i].name);
+      }
+      publishVoiceSignal({type:'rtc_query', sender:getMyVoiceKey(), name:getMyVoiceName()});
+    });
+  };
+
+  var _oldStopAllVoice = window.stopAllVoice;
+  window.stopAllVoice = function(notify){
+    voiceMuted = true;
+    prewarmPromise = null;
+    if(_oldStopAllVoice) _oldStopAllVoice(notify);
+    window.updateVoiceButtons();
+  };
+
+  document.addEventListener('pointerdown', function(e){
+    var id = e.target && e.target.id;
+    if(id==='createBtn' || id==='joinBtn' || id==='tCreateBtn' || id==='tJoinBtn'){
+      ensureAudio();
+      prewarmVoiceNow();
+    }
+    document.querySelectorAll('audio').forEach(function(a){
+      if(a.srcObject && a.paused) a.play().catch(function(){});
+    });
+  }, {passive:true});
+
+  var b1 = document.getElementById('voiceBtn');
+  var b2 = document.getElementById('tVoiceBtn');
+  if(b1) b1.onclick = window.toggleVoice;
+  if(b2) b2.onclick = window.toggleVoice;
+  window.updateVoiceButtons();
+})();
+</script>
 </body>
 </html>
