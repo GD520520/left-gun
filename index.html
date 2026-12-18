@@ -162,6 +162,9 @@
   .player-row .hp{font-size:14px;letter-spacing:1px;flex-shrink:0;margin-left:6px}
   .player-row .items-brief{font-size:11px;color:#ffd166;margin-top:2px}
   .items-bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .item-card{display:flex;flex-direction:column;gap:3px;flex:1 1 44%;min-width:100px}
+  .item-card .item-btn{width:100%}
+  .item-desc{font-size:10px;color:#9ba0b8;text-align:center;line-height:1.35;padding:0 2px;word-break:break-all}
   .shot-banner{
     position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.85);
     padding:12px 20px;border-radius:16px;font-size:19px;font-weight:800;text-align:center;
@@ -208,15 +211,38 @@
   .modal-btn:active:not(:disabled){background:rgba(255,255,255,.08)!important;transform:none!important;filter:none!important;box-shadow:none!important}
   .modal-btn.cancel{color:#a8a8b3}
   .modal-btn+.modal-btn{border-left:1px solid rgba(255,255,255,.12)!important}
-  .settings-card{width:330px;max-width:88vw}
+  .settings-card{width:340px;max-width:90vw;max-height:88vh;overflow-y:auto}
   .settings-title{padding:18px 18px 10px;text-align:center;font-size:17px;font-weight:700;color:#f0f0f6;cursor:pointer;user-select:none}
   .settings-row{
     display:flex;align-items:center;justify-content:space-between;padding:14px 18px;
     border-top:1px solid rgba(255,255,255,.09);cursor:pointer;user-select:none;
   }
   .settings-row:active{background:rgba(255,255,255,.06)}
+  .settings-row.volume-row{flex-direction:column;align-items:stretch;gap:9px;cursor:default}
+  .settings-row.volume-row:active{background:transparent}
   .settings-label{font-size:15px;color:#e8e8ee;font-weight:500}
   .settings-arrow{font-size:20px;color:#888;line-height:1}
+  .vol-head{display:flex;justify-content:space-between;align-items:center}
+  .vol-val{font-size:13px;color:#8efbb0;font-weight:700;font-variant-numeric:tabular-nums}
+  .vol-slider{
+    width:100%;height:6px;border-radius:999px;outline:none;
+    -webkit-appearance:none;appearance:none;
+    background:linear-gradient(90deg,rgba(255,107,107,.85),rgba(255,180,120,.7));
+    accent-color:#ff6b6b;
+  }
+  .vol-slider::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;
+    width:20px;height:20px;border-radius:50%;
+    background:#fff;border:2px solid #ff6b6b;
+    box-shadow:0 2px 8px rgba(0,0,0,.45);
+    cursor:pointer;
+  }
+  .vol-slider::-moz-range-thumb{
+    width:20px;height:20px;border-radius:50%;
+    background:#fff;border:2px solid #ff6b6b;
+    box-shadow:0 2px 8px rgba(0,0,0,.45);
+    cursor:pointer;
+  }
   .toggle-switch{
     width:50px;height:28px;border-radius:999px;background:rgba(255,255,255,.18);
     position:relative;transition:background .18s ease;border:1px solid rgba(255,255,255,.18);flex-shrink:0;
@@ -367,7 +393,7 @@
       </div>
 
       <div class="card" style="padding:10px 14px">
-        <div class="info" id="voiceStatus" style="text-align:left;font-size:12px">语音未开启</div>
+        <div class="info" id="voiceStatus" style="text-align:left;font-size:12px">语音未开启：你可以听见已开麦的人，点开启后他们也能听见你</div>
       </div>
 
       <div id="waitingSection">
@@ -486,6 +512,10 @@
             <div class="card">
               <div style="font-weight:700;color:#ffd166;font-size:15px;margin-bottom:4px" id="tPuzzleTitle">题目</div>
               <div class="soup-surface" id="tSurfaceText"></div>
+              <div id="tHostAnswerWrap" class="hidden">
+                <div style="font-weight:700;color:#ffd166;font-size:14px;margin-top:8px">主持人可见汤底（仅你可见）</div>
+                <div class="soup-answer" id="tHostAnswerText"></div>
+              </div>
               <div id="tHintsWrap"></div>
               <div id="tAnswerWrap" class="hidden">
                 <div style="font-weight:700;color:#ffd166;font-size:14px;margin-top:8px">真相 / 汤底</div>
@@ -553,18 +583,38 @@
 <div id="settingsOverlay" class="modal-overlay">
   <div class="modal-card settings-card">
     <div class="settings-title" id="settingsTitle">设置</div>
+
     <div class="settings-row" id="soundRow">
       <div class="settings-label">🔊 按键提示音</div>
       <div class="toggle-switch" id="soundToggle"><div class="toggle-knob"></div></div>
     </div>
+
+    <div class="settings-row volume-row">
+      <div class="vol-head">
+        <div class="settings-label">🎵 按键提示音音量</div>
+        <div class="vol-val" id="uiVolVal">80%</div>
+      </div>
+      <input type="range" id="uiVolSlider" class="vol-slider" min="0" max="100" step="1" value="80">
+    </div>
+
+    <div class="settings-row volume-row">
+      <div class="vol-head">
+        <div class="settings-label">🔈 对局语音音量</div>
+        <div class="vol-val" id="voiceVolVal">100%</div>
+      </div>
+      <input type="range" id="voiceVolSlider" class="vol-slider" min="0" max="100" step="1" value="100">
+    </div>
+
     <div class="settings-row" id="feedbackRow">
       <div class="settings-label">📝 问题反馈</div>
       <div class="settings-arrow">›</div>
     </div>
+
     <div class="settings-row hidden" id="viewFeedbackRow">
       <div class="settings-label">📥 查看收到的反馈</div>
       <div class="settings-arrow">›</div>
     </div>
+
     <div class="modal-actions">
       <button class="modal-btn cancel" id="settingsCloseBtn">关闭</button>
     </div>
@@ -607,7 +657,7 @@ window.onerror=function(msg,src,line){
 };
 const $=id=>document.getElementById(id);
 
-const CONFIG={BULLET_COUNT:10,MAX_PLAYERS:5,MIN_PLAYERS:2,MAX_ITEMS:4,BASE_HP:3};
+const CONFIG={BULLET_COUNT:10,MAX_PLAYERS:5,MIN_PLAYERS:2,MAX_ITEMS:4,BASE_HP:4};
 const ADMIN_PASS='520520';
 const FB_ENC_KEY='lrgd_fb_secret_'+ADMIN_PASS;
 const FEEDBACK_TOPIC_PREFIX='lrgd520520/feedback/';
@@ -625,7 +675,7 @@ const TURTLE_PUZZLES=[
 ];
 
 const ROLES=[
-  {id:'hardy',name:'硬汉',icon:'🛡️',desc:'初始4血，上限4血'},
+  {id:'hardy',name:'硬汉',icon:'🛡️',desc:'初始5血，上限5血'},
   {id:'lucky',name:'幸运儿',icon:'🍀',desc:'每局一次：朝自己中实弹免伤'},
   {id:'gambler',name:'赌徒',icon:'🎲',desc:'空包后继续开枪，下一枪伤害+1'},
   {id:'maniac',name:'疯子',icon:'🧛',desc:'打伤别人时自己回1血'},
@@ -651,12 +701,32 @@ let lastHandledShotId=null,lastHandledPeekId=null,lastTurnNotifiedKey=null;
 let tRole=null,tRoomId=null,tKey=null,tName='',tTopic=null;
 let tPlayers=[],tState=null,tCurrentAnswer='',tHeartbeatTimer=null,tOfflineTimer=null;
 let tHostPuzzle=null,tJoined=false,tReceivedHost=false,tLastSeen={};
+let lastTurtleChatTs=0;
 
 let roomChatMsgs=[];
 
+// 音效设置
 let uiSoundEnabled=true;
-try{if(localStorage.getItem('lrgd_ui_sound')==='off')uiSoundEnabled=false;}catch(e){}
-if($('soundToggle'))$('soundToggle').classList.toggle('on',uiSoundEnabled);
+let uiSoundVol=0.8;
+let voiceVolume=1.0;
+try{
+  if(localStorage.getItem('lrgd_ui_sound')==='off')uiSoundEnabled=false;
+  const uv=localStorage.getItem('lrgd_ui_vol');
+  if(uv!==null&&!isNaN(Number(uv)))uiSoundVol=Math.min(1,Math.max(0,Number(uv)/100));
+  const vv=localStorage.getItem('lrgd_voice_vol');
+  if(vv!==null&&!isNaN(Number(vv)))voiceVolume=Math.min(1,Math.max(0,Number(vv)/100));
+}catch(e){}
+
+function syncSoundUI(){
+  if($('soundToggle'))$('soundToggle').classList.toggle('on',uiSoundEnabled);
+  const uiPct=Math.round(uiSoundVol*100);
+  const voicePct=Math.round(voiceVolume*100);
+  if($('uiVolSlider'))$('uiVolSlider').value=uiPct;
+  if($('uiVolVal'))$('uiVolVal').textContent=uiPct+'%';
+  if($('voiceVolSlider'))$('voiceVolSlider').value=voicePct;
+  if($('voiceVolVal'))$('voiceVolVal').textContent=voicePct+'%';
+}
+syncSoundUI();
 
 let adminUnlocked=false;
 function syncAdminUI(){$('viewFeedbackRow').classList.toggle('hidden',!adminUnlocked);}
@@ -728,29 +798,30 @@ function ensureAudio(){
   return audioCtx;
 }
 function playUiSound(kind){
-  if(!uiSoundEnabled)return;
+  if(!uiSoundEnabled||uiSoundVol<=0)return;
   const ctx=ensureAudio();if(!ctx)return;
   const now=ctx.currentTime;
   function chime(freq,delay,dur,vol,shimmer){
     const t=now+(delay||0);
+    const baseVol=(vol||0.13)*uiSoundVol;
     const osc1=ctx.createOscillator(),osc2=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
     osc1.type='sine';osc2.type='sine';
     osc1.frequency.setValueAtTime(freq,t);osc2.frequency.setValueAtTime(freq*1.0035,t);
     filter.type='highpass';filter.frequency.setValueAtTime(Math.max(220,freq*0.65),t);
-    gain.gain.setValueAtTime(0.0001,t);gain.gain.exponentialRampToValueAtTime(vol||0.13,t+0.008);
+    gain.gain.setValueAtTime(0.0001,t);gain.gain.exponentialRampToValueAtTime(baseVol,t+0.008);
     gain.gain.exponentialRampToValueAtTime(0.0001,t+(dur||0.35));
     osc1.connect(filter);osc2.connect(filter);filter.connect(gain);gain.connect(ctx.destination);
     osc1.start(t);osc2.start(t);osc1.stop(t+(dur||0.35)+0.05);osc2.stop(t+(dur||0.35)+0.05);
     if(shimmer!==false){
       const sh=ctx.createOscillator(),shGain=ctx.createGain();
       sh.type='triangle';sh.frequency.setValueAtTime(freq*2,t);
-      shGain.gain.setValueAtTime(0.0001,t);shGain.gain.exponentialRampToValueAtTime((vol||0.13)*0.35,t+0.01);
+      shGain.gain.setValueAtTime(0.0001,t);shGain.gain.exponentialRampToValueAtTime(baseVol*0.35,t+0.01);
       shGain.gain.exponentialRampToValueAtTime(0.0001,t+(dur||0.35)*0.6);
       sh.connect(shGain);shGain.connect(ctx.destination);sh.start(t);sh.stop(t+(dur||0.35));
     }
     const echoDelay=ctx.createDelay(),echoGain=ctx.createGain();
     echoDelay.delayTime.setValueAtTime(0.09,t);
-    echoGain.gain.setValueAtTime(0.0001,t);echoGain.gain.exponentialRampToValueAtTime((vol||0.13)*0.22,t+0.02);
+    echoGain.gain.setValueAtTime(0.0001,t);echoGain.gain.exponentialRampToValueAtTime(baseVol*0.22,t+0.02);
     echoGain.gain.exponentialRampToValueAtTime(0.0001,t+(dur||0.35));
     gain.connect(echoDelay);echoDelay.connect(echoGain);echoGain.connect(ctx.destination);
   }
@@ -761,6 +832,32 @@ function playUiSound(kind){
   else if(kind==='pop'){chime(1568.0,0,0.26,0.09,false);chime(2093.0,0.045,0.32,0.08,true);}
   else{chime(1760.0,0,0.22,0.11,false);chime(2637.0,0.018,0.28,0.08,true);}
 }
+
+// 聊天提示音
+function playChatSound(isSender){
+  if(!uiSoundEnabled||uiSoundVol<=0)return;
+  const ctx=ensureAudio();if(!ctx)return;
+  const now=ctx.currentTime;
+  function tone(freq,delay,dur,vol){
+    const t=now+(delay||0);
+    const osc=ctx.createOscillator(),gain=ctx.createGain();
+    osc.type='sine';
+    osc.frequency.setValueAtTime(freq,t);
+    gain.gain.setValueAtTime(0.0001,t);
+    gain.gain.exponentialRampToValueAtTime((vol||0.1)*uiSoundVol,t+0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001,t+(dur||0.15));
+    osc.connect(gain);gain.connect(ctx.destination);
+    osc.start(t);osc.stop(t+(dur||0.15)+0.03);
+  }
+  if(isSender){
+    tone(880,0,0.12,0.10);
+    tone(1174.66,0.045,0.15,0.08);
+  }else{
+    tone(1568,0,0.16,0.11);
+    tone(2093,0.09,0.20,0.09);
+  }
+}
+
 document.addEventListener('pointerdown',e=>{
   ensureAudio();
   const btn=e.target&&e.target.closest?e.target.closest('button, .mode-tab, .puzzle-card'):null;
@@ -834,19 +931,17 @@ function shuffle(a){
   return a;
 }
 function bulletLabel(b){
-  if(b==='live')return '实弹';if(b==='red')return '红弹(双倍)';if(b==='dud')return '哑弹';return '空包';
+  if(b==='live')return '实弹';if(b==='red')return '红弹';if(b==='dud')return '哑弹';return '空包';
 }
 function isLiveBullet(b){return b==='live'||b==='red';}
 function newBullets(){
   const total=CONFIG.BULLET_COUNT;
-  let liveCount=2+Math.floor(Math.random()*4),dudCount=1+Math.floor(Math.random()*3);
+  let liveCount=2+Math.floor(Math.random()*4);
+  let dudCount=1+Math.floor(Math.random()*3);
   if(liveCount+dudCount>=total)dudCount=Math.max(1,total-liveCount-1);
   const blankCount=Math.max(0,total-liveCount-dudCount);
-  const redCount=Math.floor(Math.random()*(Math.min(2,liveCount)+1));
-  const normalLive=liveCount-redCount;
   const arr=[];
-  for(let i=0;i<redCount;i++)arr.push('red');
-  for(let i=0;i<normalLive;i++)arr.push('live');
+  for(let i=0;i<liveCount;i++)arr.push('live');
   for(let i=0;i<dudCount;i++)arr.push('dud');
   for(let i=0;i<blankCount;i++)arr.push('blank');
   while(arr.length<total)arr.push('blank');
@@ -873,7 +968,7 @@ function nextAliveIndex(from){
   return from;
 }
 
-// WebRTC 语音 + 房间聊天
+// ===== WebRTC 单向语音广播 =====
 const ICE_SERVERS=[
   {urls:'stun:stun.l.google.com:19302'},
   {urls:'stun:stun1.l.google.com:19302'},
@@ -883,8 +978,8 @@ const ICE_SERVERS=[
 ];
 let localAudioStream=null;
 let voiceOn=false;
-const rtcPeers=new Map();
-const pendingRtcIce=new Map();
+const sendPeers=new Map();
+const recvPeers=new Map();
 
 function getVoiceTopic(){
   if(currentMode==='roulette'&&topic)return topic;
@@ -898,35 +993,84 @@ function publishVoiceSignal(obj){
   if(!mqttClient||!t)return;
   mqttClient.publish(t,JSON.stringify(Object.assign({fromVoice:true},obj)),{qos:1});
 }
+function getCurrentRoomPeers(){
+  if(currentMode==='roulette'){
+    if(game&&game.players)return game.players.filter(p=>p.key!==myKey).map(p=>({key:p.key,name:p.name}));
+    return playersList.filter(p=>p.key!==myKey).map(p=>({key:p.key,name:p.name}));
+  }else{
+    return (tPlayers||[]).filter(p=>p.key!==tKey).map(p=>({key:p.key,name:p.name}));
+  }
+}
 function updateVoiceButtons(){
   const b1=$('voiceBtn'),b2=$('tVoiceBtn'),st=$('voiceStatus');
   if(b1)b1.textContent=voiceOn?'🛑 关闭麦克风':'🎙️ 开启麦克风';
   if(b2)b2.textContent=voiceOn?'🛑 关闭麦克风':'🎙️ 开启麦克风';
-  if(st)st.textContent=voiceOn?'🎙️ 语音已开启：等待/正在与队友通话':'语音未开启';
+  if(st)st.textContent=voiceOn?'🎙️ 你的麦克风已开启：房间内其他人不用开麦也能听见你':'语音未开启：你可以听见已开麦的人，点开启后他们也能听见你';
 }
-function removeRtcPeer(key){
-  const entry=rtcPeers.get(key);
+function closeSendPeer(key){
+  const entry=sendPeers.get(key);
+  if(!entry)return;
+  try{entry.pc.close();}catch(e){}
+  sendPeers.delete(key);
+}
+function closeRecvPeer(key){
+  const entry=recvPeers.get(key);
   if(!entry)return;
   try{entry.pc.close();}catch(e){}
   if(entry.audio){try{entry.audio.srcObject=null;entry.audio.remove();}catch(e){}}
-  rtcPeers.delete(key);
-  pendingRtcIce.delete(key);
+  recvPeers.delete(key);
 }
-function stopVoice(notify){
+function removeRtcPeer(key){
+  closeSendPeer(key);
+  closeRecvPeer(key);
+}
+function stopAllVoice(notify){
   if(notify&&voiceOn){
-    try{publishVoiceSignal({type:'rtc_bye',sender:getMyVoiceKey()});}catch(e){}
+    try{publishVoiceSignal({type:'rtc_send_bye',sender:getMyVoiceKey()});}catch(e){}
   }
   voiceOn=false;
   if(localAudioStream){
     localAudioStream.getTracks().forEach(t=>t.stop());
     localAudioStream=null;
   }
-  for(const key of Array.from(rtcPeers.keys()))removeRtcPeer(key);
+  for(const key of Array.from(sendPeers.keys()))closeSendPeer(key);
+  for(const key of Array.from(recvPeers.keys()))closeRecvPeer(key);
   updateVoiceButtons();
+}
+function stopSendingVoice(notify){
+  if(notify){
+    try{publishVoiceSignal({type:'rtc_send_bye',sender:getMyVoiceKey()});}catch(e){}
+  }
+  voiceOn=false;
+  if(localAudioStream){
+    localAudioStream.getTracks().forEach(t=>t.stop());
+    localAudioStream=null;
+  }
+  for(const key of Array.from(sendPeers.keys()))closeSendPeer(key);
+  updateVoiceButtons();
+}
+async function sendVoiceOfferTo(peerKey,peerName){
+  if(!voiceOn||!localAudioStream||!peerKey)return;
+  if(peerKey===getMyVoiceKey())return;
+  closeSendPeer(peerKey);
+  const pc=new RTCPeerConnection({iceServers:ICE_SERVERS});
+  const entry={pc,candidates:[]};
+  sendPeers.set(peerKey,entry);
+  localAudioStream.getTracks().forEach(t=>pc.addTrack(t,localAudioStream));
+  pc.onicecandidate=e=>{
+    if(e.candidate){
+      publishVoiceSignal({type:'rtc_send_ice',sender:getMyVoiceKey(),target:peerKey,candidate:e.candidate});
+    }
+  };
+  try{
+    const offer=await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    publishVoiceSignal({type:'rtc_send_offer',sender:getMyVoiceKey(),name:getMyVoiceName(),target:peerKey,sdp:pc.localDescription});
+  }catch(e){}
 }
 async function toggleVoice(){
   ensureAudio();
-  if(voiceOn){stopVoice(true);return;}
+  if(voiceOn){stopSendingVoice(true);return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     showModal('当前环境不支持麦克风，请用浏览器或开启权限');
     return;
@@ -939,98 +1083,65 @@ async function toggleVoice(){
     localAudioStream=stream;
     voiceOn=true;
     updateVoiceButtons();
-    publishVoiceSignal({type:'rtc_hello',sender:getMyVoiceKey(),name:getMyVoiceName()});
+    const peers=getCurrentRoomPeers();
+    for(const p of peers)sendVoiceOfferTo(p.key,p.name);
+    publishVoiceSignal({type:'rtc_query',sender:getMyVoiceKey(),name:getMyVoiceName()});
   }catch(e){
     showModal('无法开启麦克风：请允许麦克风权限，或检查设备设置');
   }
-}
-function createRtcPeer(peerKey,name){
-  if(rtcPeers.has(peerKey))return rtcPeers.get(peerKey);
-  const pc=new RTCPeerConnection({iceServers:ICE_SERVERS});
-  const entry={pc,audio:null,candidates:[],name:name||'队友'};
-  rtcPeers.set(peerKey,entry);
-  if(localAudioStream){
-    localAudioStream.getTracks().forEach(t=>pc.addTrack(t,localAudioStream));
-  }
-  pc.onicecandidate=e=>{
-    if(e.candidate){
-      publishVoiceSignal({type:'rtc_ice',sender:getMyVoiceKey(),target:peerKey,candidate:e.candidate});
-    }
-  };
-  pc.ontrack=e=>{
-    let audio=entry.audio;
-    if(!audio){
-      audio=document.createElement('audio');
-      audio.autoplay=true;
-      audio.playsInline=true;
-      audio.setAttribute('playsinline','');
-      audio.style.position='fixed';
-      audio.style.width='1px';
-      audio.style.height='1px';
-      audio.style.opacity='0';
-      audio.style.pointerEvents='none';
-      document.body.appendChild(audio);
-      entry.audio=audio;
-    }
-    audio.srcObject=e.streams[0];
-    audio.play().catch(()=>{});
-  };
-  const pending=pendingRtcIce.get(peerKey);
-  if(pending&&pending.length){
-    pending.forEach(c=>entry.candidates.push(c));
-    pendingRtcIce.delete(peerKey);
-  }
-  return entry;
-}
-async function makeOfferTo(peerKey,name){
-  const entry=createRtcPeer(peerKey,name);
-  const pc=entry.pc;
-  if(pc.localDescription&&pc.signalingState==='have-local-offer')return;
-  try{
-    const offer=await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    publishVoiceSignal({type:'rtc_offer',sender:getMyVoiceKey(),name:getMyVoiceName(),target:peerKey,sdp:pc.localDescription});
-  }catch(e){}
 }
 async function handleRtcSignal(msg){
   if(!msg||!msg.type)return;
   const myK=getMyVoiceKey();
   if(!myK)return;
-  if(msg.target&&msg.target!==myK)return;
   if(msg.sender===myK)return;
+   if(msg.target&&msg.target!==myK)return;
 
-  if(msg.type==='rtc_hello'){
-    if(!voiceOn)return;
-    if(myK<msg.sender){
-      if(!rtcPeers.has(msg.sender))await makeOfferTo(msg.sender,msg.name);
-    }else{
-      publishVoiceSignal({type:'rtc_ping',sender:myK,name:getMyVoiceName(),target:msg.sender});
-    }
+  if(msg.type==='rtc_query'){
+    if(voiceOn)await sendVoiceOfferTo(msg.sender,msg.name);
     return;
   }
-  if(msg.type==='rtc_ping'){
-    if(!voiceOn)return;
-    if(myK<msg.sender){
-      if(!rtcPeers.has(msg.sender))await makeOfferTo(msg.sender,msg.name);
-    }
-    return;
-  }
-  if(msg.type==='rtc_offer'){
-    if(!voiceOn)return;
-    const entry=createRtcPeer(msg.sender,msg.name);
-    const pc=entry.pc;
+  if(msg.type==='rtc_send_offer'){
+    closeRecvPeer(msg.sender);
+    const pc=new RTCPeerConnection({iceServers:ICE_SERVERS});
+    const entry={pc,audio:null,candidates:[]};
+    recvPeers.set(msg.sender,entry);
+    pc.onicecandidate=e=>{
+      if(e.candidate){
+        publishVoiceSignal({type:'rtc_recv_ice',sender:getMyVoiceKey(),target:msg.sender,candidate:e.candidate});
+      }
+    };
+    pc.ontrack=e=>{
+      let audio=entry.audio;
+      if(!audio){
+        audio=document.createElement('audio');
+        audio.autoplay=true;
+        audio.playsInline=true;
+        audio.setAttribute('playsinline','');
+        audio.style.position='fixed';
+        audio.style.width='1px';
+        audio.style.height='1px';
+        audio.style.opacity='0';
+        audio.style.pointerEvents='none';
+        document.body.appendChild(audio);
+        entry.audio=audio;
+      }
+      audio.volume=voiceVolume;
+      audio.srcObject=e.streams[0];
+      audio.play().catch(()=>{});
+    };
     try{
       await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
       const q=entry.candidates.splice(0);
       for(const c of q){try{await pc.addIceCandidate(new RTCIceCandidate(c));}catch(e){}}
       const ans=await pc.createAnswer();
       await pc.setLocalDescription(ans);
-      publishVoiceSignal({type:'rtc_answer',sender:myK,name:getMyVoiceName(),target:msg.sender,sdp:pc.localDescription});
+      publishVoiceSignal({type:'rtc_recv_answer',sender:getMyVoiceKey(),target:msg.sender,sdp:pc.localDescription});
     }catch(e){}
     return;
   }
-  if(msg.type==='rtc_answer'){
-    const entry=rtcPeers.get(msg.sender);
+  if(msg.type==='rtc_recv_answer'){
+    const entry=sendPeers.get(msg.sender);
     if(!entry)return;
     try{
       await entry.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
@@ -1039,24 +1150,33 @@ async function handleRtcSignal(msg){
     }catch(e){}
     return;
   }
-  if(msg.type==='rtc_ice'){
-    const entry=rtcPeers.get(msg.sender);
-    if(!entry){
-      if(!pendingRtcIce.has(msg.sender))pendingRtcIce.set(msg.sender,[]);
-      pendingRtcIce.get(msg.sender).push(msg.candidate);
-      return;
-    }
+  if(msg.type==='rtc_send_ice'){
+    const entry=recvPeers.get(msg.sender);
+    if(!entry)return;
     if(entry.pc.remoteDescription&&entry.pc.remoteDescription.type){
       try{await entry.pc.addIceCandidate(new RTCIceCandidate(msg.candidate));}catch(e){}
-    }else{
-      entry.candidates.push(msg.candidate);
+    }else entry.candidates.push(msg.candidate);
+    return;
+  }
+  if(msg.type==='rtc_recv_ice'){
+    const entry=sendPeers.get(msg.sender);
+    if(!entry)return;
+    if(entry.pc.remoteDescription&&entry.pc.remoteDescription.type){
+      try{await entry.pc.addIceCandidate(new RTCIceCandidate(msg.candidate));}catch(e){}
+    }else entry.candidates.push(msg.candidate);
+    return;
+  }
+  if(msg.type==='rtc_send_bye'){
+    closeRecvPeer(msg.sender);
+    return;
+  }
+}
+function announceVoiceQuery(){
+  setTimeout(()=>{
+    if(getVoiceTopic()&&getMyVoiceKey()){
+      publishVoiceSignal({type:'rtc_query',sender:getMyVoiceKey(),name:getMyVoiceName()});
     }
-    return;
-  }
-  if(msg.type==='rtc_bye'){
-    removeRtcPeer(msg.sender);
-    return;
-  }
+  },400);
 }
 
 function renderRoomChat(){
@@ -1077,6 +1197,7 @@ function handleRoomChatMsg(msg){
   if(roomChatMsgs.some(m=>m.id===msg.id))return;
   roomChatMsgs.push({id:msg.id,sender:msg.sender,name:msg.name||'玩家',text:msg.text||'',ts:msg.ts||Date.now()});
   if(roomChatMsgs.length>80)roomChatMsgs=roomChatMsgs.slice(-80);
+  playChatSound(msg.sender===myKey);
   renderRoomChat();
 }
 function sendRoomChat(){
@@ -1140,7 +1261,7 @@ function attachMqttRouter(client){
       let msg;try{msg=JSON.parse(str);}catch(e){return;}
       if(msg.type&&msg.type.indexOf('rtc_')===0){handleRtcSignal(msg);return;}
       if(msg.type==='t_leave'&&msg.key)removeRtcPeer(msg.key);
-      if(msg.type==='t_dissolve'&&msg.fromHost){stopVoice(false);}
+      if(msg.type==='t_dissolve'&&msg.fromHost)stopAllVoice(false);
       handleTurtleMessage(msg);
       return;
     }
@@ -1149,7 +1270,7 @@ function attachMqttRouter(client){
     if(msg.type==='room_chat'){handleRoomChatMsg(msg);return;}
     if(msg.type&&msg.type.indexOf('rtc_')===0){handleRtcSignal(msg);return;}
     if(msg.type==='leave'&&msg.sender)removeRtcPeer(msg.sender);
-    if(msg.type==='dissolve'&&msg.fromHost)stopVoice(false);
+    if(msg.type==='dissolve'&&msg.fromHost)stopAllVoice(false);
     if(peerRole==='host')handleHostMessage(msg);
     else if(peerRole==='player')handlePlayerMessage(msg);
   });
@@ -1182,7 +1303,7 @@ function ensureMqtt(){
 
 function setMode(mode){
   currentMode=mode;
- if(voiceOn)stopVoice(true);
+  stopAllVoice(true);
   $('tabRoulette').classList.toggle('active',mode==='roulette');
   $('tabTurtle').classList.toggle('active',mode==='turtle');
   $('rouletteModule').classList.toggle('hidden',mode!=='roulette');
@@ -1193,13 +1314,30 @@ function setMode(mode){
 $('tabRoulette').onclick=()=>setMode('roulette');
 $('tabTurtle').onclick=()=>setMode('turtle');
 
-$('settingsBtn').onclick=()=>{adminUnlocked=false;syncAdminUI();closeAllPopups('settingsOverlay');$('settingsOverlay').classList.add('show');};
+$('settingsBtn').onclick=()=>{adminUnlocked=false;syncAdminUI();syncSoundUI();closeAllPopups('settingsOverlay');$('settingsOverlay').classList.add('show');};
 $('settingsCloseBtn').onclick=()=>{adminUnlocked=false;syncAdminUI();$('settingsOverlay').classList.remove('show');};
 $('soundRow').onclick=()=>{
   uiSoundEnabled=!uiSoundEnabled;$('soundToggle').classList.toggle('on',uiSoundEnabled);
   try{localStorage.setItem('lrgd_ui_sound',uiSoundEnabled?'on':'off');}catch(e){}
   if(uiSoundEnabled)playUiSound('primary');
 };
+
+$('uiVolSlider').addEventListener('input',e=>{
+  const pct=Number(e.target.value);
+  uiSoundVol=Math.min(1,Math.max(0,pct/100));
+  $('uiVolVal').textContent=pct+'%';
+  try{localStorage.setItem('lrgd_ui_vol',String(pct));}catch(err){}
+});
+$('voiceVolSlider').addEventListener('input',e=>{
+  const pct=Number(e.target.value);
+  voiceVolume=Math.min(1,Math.max(0,pct/100));
+  $('voiceVolVal').textContent=pct+'%';
+  try{localStorage.setItem('lrgd_voice_vol',String(pct));}catch(err){}
+  recvPeers.forEach(entry=>{
+    if(entry.audio){try{entry.audio.volume=voiceVolume;}catch(err){}}
+  });
+});
+
 let titleTapCount=0,titleTapTimer=null;
 $('settingsTitle').onclick=()=>{
   titleTapCount++;clearTimeout(titleTapTimer);
@@ -1316,7 +1454,7 @@ $('createBtn').onclick=async()=>{
     client.subscribe(topic,{qos:1},err=>{
       if(err){$('lobbyStatus').textContent='订阅房间失败，请重试';return;}
       $('lobbyStatus').textContent='';showRoomUI();$('roomIdDisplay').textContent=roomId;
-      showWaitingUI();broadcastLobby();startTimers();
+      showWaitingUI();broadcastLobby();startTimers();announceVoiceQuery();
     });
   }catch(e){$('lobbyStatus').textContent='连接失败：'+e.message;}
 };
@@ -1338,6 +1476,7 @@ $('joinBtn').onclick=async()=>{
       client.publish(topic,JSON.stringify({type:'sync_request',sender:myKey}),{qos:1});
       startTimers();
     });
+    announceVoiceQuery();
     setTimeout(()=>{
       if(!receivedHost&&!joinedSuccessfully){
         $('lobbyStatus').textContent='连不上房间：房间号不存在，或房主已离线';
@@ -1394,7 +1533,7 @@ function handlePlayerMessage(msg){
   }
 }
 function cleanupPlayer(){
-  stopVoice(true);
+  stopAllVoice(true);
   clearInterval(heartbeatTimer);clearInterval(offlineTimer);
   if(mqttClient&&topic){try{mqttClient.unsubscribe(topic);}catch(e){}}
   game=null;playersList=[];peerRole=null;roomId=null;topic=null;myKey=null;
@@ -1447,8 +1586,8 @@ function createPlayersFromList(list){
   const shuffledRoles=shuffle([...ROLES]);
   return list.map((p,idx)=>{
     const role=shuffledRoles[idx%shuffledRoles.length];
-    const maxHp=role.id==='hardy'?4:CONFIG.BASE_HP;
-    const player={key:p.key,name:p.name,hp:maxHp,maxHp,role:role.id,items:[],luckyShield:role.id==='lucky',gamblerBonus:false};
+    const maxHp=role.id==='hardy'?5:CONFIG.BASE_HP;
+   const player={key:p.key,name:p.name,hp:maxHp,maxHp,role:role.id,items:[],luckyShield:role.id==='lucky',gamblerBonus:false};
     giveItems(player,role.id==='gunsmith'?3:2);return player;
   });
 }
@@ -1458,7 +1597,7 @@ function startNewGame(list){
   return{
     phase:'playing',players:createPlayersFromList(list),turn:0,bullets,awaitingChoice:false,
     sawActive:false,cuffedKey:null,winner:null,lastShot:null,peek:null,
-    log:[`🎲 游戏开始！${list.length} 人，10 发随机弹巢：实弹 ${cnt.live}(红${cnt.red}) / 哑弹 ${cnt.dud} / 空包 ${cnt.blank}`]
+    log:[`🎲 游戏开始！${list.length} 人，初始 ${CONFIG.BASE_HP} 血，10 发随机弹巢：实弹 ${cnt.live} / 哑弹 ${cnt.dud} / 空包 ${cnt.blank}`]
   };
 }
 $('startBtn').onclick=()=>{
@@ -1486,7 +1625,7 @@ function advanceTurn(){
 function reloadIfNeeded(){
   if(game.bullets.length===0){
     game.bullets=newBullets();const c=countBullets(game.bullets);
-    pushLog(`🔁 弹巢打空，重新装填 10 发：实弹 ${c.live}(红${c.red}) / 哑弹 ${c.dud} / 空包 ${c.blank}`);
+    pushLog(`🔁 弹巢打空，重新装填 10 发：实弹 ${c.live} / 哑弹 ${c.dud} / 空包 ${c.blank}`);
     game.players.forEach(p=>{if(p.hp>0)giveItems(p,1);});
     pushLog('🎒 所有存活玩家各获得 1 个随机道具');
   }
@@ -1545,7 +1684,7 @@ function useItem(player,itemId){
       const b=game.bullets.shift();pushLog(`🍺 ${player.name} 退出一发子弹：${bulletLabel(b)}`);
       if(game.bullets.length===0){
         game.bullets=newBullets();const c=countBullets(game.bullets);
-        pushLog(`🔁 弹巢打空，重新装填：实弹 ${c.live}(红${c.red}) / 哑弹 ${c.dud} / 空包 ${c.blank}`);
+        pushLog(`🔁 弹巢打空，重新装填：实弹 ${c.live} / 哑弹 ${c.dud} / 空包 ${c.blank}`);
       }
     }
     game.peek=null;
@@ -1598,14 +1737,14 @@ function doGamble(cur){
   if(shots.length===0)return;
   let totalDamage=0,anyLive=false,bulletForFeedback='blank';
   shots.forEach(b=>{
-    if(isLiveBullet(b)){anyLive=true;bulletForFeedback=b==='red'?'red':'live';totalDamage+=(b==='red'?2:1)*2;}
+    if(isLiveBullet(b)){anyLive=true;bulletForFeedback='live';totalDamage+=1;}
     else if(b==='dud'&&bulletForFeedback==='blank')bulletForFeedback='dud';
   });
   const shotId='g_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
   if(anyLive){
     const actual=applyDamage(cur,totalDamage,cur,true);
     game.lastShot={id:shotId,shooter:cur.name+'(赌命)',bullet:bulletForFeedback};
-    pushLog(`🔥 ${cur.name} 赌命双倍，连扣两枪：中实弹！受到 ${actual} 点伤害`);
+    pushLog(`🔥 ${cur.name} 赌命连扣两枪：中实弹！受到 ${actual} 点伤害`);
     if(cur.hp<=0){
       pushLog(`💀 ${cur.name} 赌命失败被淘汰！`);
       if(checkGameOver()){reloadIfNeeded();broadcastState();return;}
@@ -1663,7 +1802,7 @@ function render(){
   const cnt=countBullets(game.bullets);
   $('bulletInfo').innerHTML=`
     <span>弹巢 ${game.bullets.length} 发</span>
-    <span class="live">实弹 ${cnt.live}${cnt.red?`(含红 ${cnt.red})`:''}</span>
+    <span class="live">实弹 ${cnt.live}</span>
     <span class="dud">哑弹 ${cnt.dud}</span>
     <span class="blank">空包 ${cnt.blank}</span>
     ${game.sawActive?'<span class="red">🪚手锯已装</span>':''}`;
@@ -1673,7 +1812,10 @@ function render(){
     itemsCard.classList.remove('hidden');if(itemsWrap)itemsWrap.style.display='';
     itemsBar.innerHTML=me.items.map(id=>{
       const info=ITEM_MAP[id];
-      return `<button class="item-btn" onclick="doAction({kind:'item', item:'${id}'})">${info.icon} ${info.name}</button>`;
+      return `<div class="item-card">
+        <button class="item-btn" onclick="doAction({kind:'item', item:'${id}'})">${info.icon} ${info.name}</button>
+        <div class="item-desc">${escapeHtml(info.desc)}</div>
+      </div>`;
     }).join('');
   }else{
     itemsCard.classList.add('hidden');if(itemsWrap)itemsWrap.style.display='none';itemsBar.innerHTML='';
@@ -1699,7 +1841,7 @@ function render(){
             others.map(p=>`<button class="big-btn secondary" onclick="doAction({kind:'shoot', target:'${p.key}'})">🎯 打 ${escapeHtml(p.name)}</button>`).join('')+
             '</div>';
         }
-        html+=`<button class="big-btn gamble" style="margin-top:6px;" onclick="doAction({kind:'gamble'})">🔥 赌命双倍（连扣两枪，全空回血给道具，中实弹双倍伤害）</button>`;
+        html+=`<button class="big-btn gamble" style="margin-top:6px;" onclick="doAction({kind:'gamble'})">🔥 赌命连扣两枪（全空回血给道具，中实弹正常受伤）</button>`;
         actionsEl.innerHTML=html;
       }
     }else actionsEl.innerHTML=`<button class="big-btn secondary" disabled>等待 ${escapeHtml(game.players[game.turn].name)}...</button>`;
@@ -1751,11 +1893,11 @@ $('tSoloBackBtn').onclick=()=>{$('tSoloSection').classList.add('hidden');$('turt
 
 function showTRoomUI(){$('turtleLobby').classList.add('hidden');$('tRoomSection').classList.remove('hidden');$('tRoomIdDisplay').textContent=tRoomId;}
 function resetTTurtle(){
-  stopVoice(true);
+  stopAllVoice(true);
   clearInterval(tHeartbeatTimer);clearInterval(tOfflineTimer);
   if(mqttClient&&tTopic){try{mqttClient.unsubscribe(tTopic);}catch(e){}}
   tRole=null;tRoomId=null;tKey=null;tTopic=null;tPlayers=[];tState=null;tCurrentAnswer='';tHostPuzzle=null;
-  tJoined=false;tReceivedHost=false;tLastSeen={};
+  tJoined=false;tReceivedHost=false;tLastSeen={};lastTurtleChatTs=0;
   $('tRoomSection').classList.add('hidden');$('tPlaySection').classList.add('hidden');
   $('tWaitSection').classList.remove('hidden');$('turtleLobby').classList.remove('hidden');
   $('tLobbyStatus').textContent='';updateVoiceButtons();
@@ -1776,10 +1918,10 @@ $('tCreateBtn').onclick=async()=>{
     tKey='t_'+Math.random().toString(36).slice(2,9);
     tPlayers=[{key:tKey,name:tName,ts:Date.now()}];tLastSeen={[tKey]:Date.now()};
     tState={phase:'waiting',roomId:tRoomId,players:tPlayers,chat:[],hints:[],revealed:false,puzzle:null,answer:null};
-    tCurrentAnswer='';tHostPuzzle=null;
+    tCurrentAnswer='';tHostPuzzle=null;lastTurtleChatTs=0;
     client.subscribe(tTopic,{qos:1},err=>{
       if(err){$('tLobbyStatus').textContent='订阅房间失败，请重试';return;}
-      $('tLobbyStatus').textContent='';showTRoomUI();renderTurtleRoom();broadcastTLobby();startTurtleTimers();
+      $('tLobbyStatus').textContent='';showTRoomUI();renderTurtleRoom();broadcastTLobby();startTurtleTimers();announceVoiceQuery();
     });
   }catch(e){$('tLobbyStatus').textContent='连接失败：'+e.message;}
 };
@@ -1792,13 +1934,14 @@ $('tJoinBtn').onclick=async()=>{
     const client=await ensureMqtt();
     tRoomId=num;tTopic=TURTLE_TOPIC_PREFIX+tRoomId;tRole='player';
     tKey='t_'+Math.random().toString(36).slice(2,9);
-    tPlayers=[];tState=null;tJoined=false;tReceivedHost=false;
+    tPlayers=[];tState=null;tJoined=false;tReceivedHost=false;lastTurtleChatTs=0;
     client.subscribe(tTopic,{qos:1},err=>{
       if(err){$('tLobbyStatus').textContent='连接失败，请重试';return;}
       client.publish(tTopic,JSON.stringify({type:'t_join',key:tKey,name:tName,ts:Date.now()}),{qos:1});
       client.publish(tTopic,JSON.stringify({type:'t_sync',sender:tKey}),{qos:1});
       startTurtleTimers();
     });
+    announceVoiceQuery();
     setTimeout(()=>{
       if(!tReceivedHost&&!tJoined){
         $('tLobbyStatus').textContent='连不上房间：房间号不存在，或房主已离线';
@@ -1861,7 +2004,20 @@ function handleTurtleMessage(msg){
         return;
       }
       if(msg.type==='t_state'){
-        tReceivedHost=true;tState=msg.state;
+        tReceivedHost=true;
+        const newState=msg.state;
+        if(newState&&Array.isArray(newState.chat)){
+          let maxTs=0;
+          for(const m of newState.chat){if(m&&typeof m.ts==='number'&&m.ts>maxTs)maxTs=m.ts;}
+          if(tState){
+            if(maxTs>lastTurtleChatTs){
+              const latest=newState.chat.filter(m=>m.ts===maxTs).pop();
+              if(latest&&!latest.system&&latest.key!==tKey)playChatSound(false);
+            }
+          }
+          if(maxTs>lastTurtleChatTs)lastTurtleChatTs=maxTs;
+        }
+        tState=newState;
         if(tState&&tState.phase!=='waiting'){
           showTRoomUI();$('tWaitSection').classList.add('hidden');$('tPlaySection').classList.remove('hidden');
         }
@@ -1911,6 +2067,8 @@ function handleTurtleMessage(msg){
     if(!tState)return;
     tState.chat.push({key:msg.key,name:msg.name,text:msg.text,ts:Date.now()});
     if(tState.chat.length>60)tState.chat=tState.chat.slice(-60);
+    lastTurtleChatTs=Date.now();
+    playChatSound(false);
     broadcastTState();return;
   }
 }
@@ -1936,6 +2094,7 @@ function hostPublishPuzzle(puzzle){
     puzzle:{title:puzzle.title,surface:puzzle.surface},
     hints:[],revealed:false,answer:null,chat:[]
   };
+  lastTurtleChatTs=0;
   $('tCustomTitle').value='';$('tCustomSurface').value='';$('tCustomAnswer').value='';
   broadcastTState();
   $('tWaitSection').classList.add('hidden');$('tPlaySection').classList.remove('hidden');
@@ -1959,7 +2118,7 @@ $('tRevealBtn').onclick=()=>{
 $('tNextBtn').onclick=()=>{
   if(tRole!=='host')return;
   tState={phase:'waiting',roomId:tRoomId,players:tPlayers,chat:[],hints:[],revealed:false,puzzle:null,answer:null};
-  tHostPuzzle=null;tCurrentAnswer='';
+  tHostPuzzle=null;tCurrentAnswer='';lastTurtleChatTs=0;
   $('tPlaySection').classList.add('hidden');$('tWaitSection').classList.remove('hidden');
   broadcastTLobby();renderTurtleRoom();
 };
@@ -1971,10 +2130,14 @@ function sendTChat(){
   if(!text)return;input.value='';
   if(tRole==='host'){
     if(!tState)return;
-    tState.chat.push({key:tKey,name:tName,text,ts:Date.now()});
+    const ts=Date.now();
+    tState.chat.push({key:tKey,name:tName,text,ts});
     if(tState.chat.length>60)tState.chat=tState.chat.slice(-60);
+    lastTurtleChatTs=Math.max(lastTurtleChatTs,ts);
+    playChatSound(true);
     broadcastTState();
   }else{
+    playChatSound(true);
     tPublish({type:'t_chat',key:tKey,name:tName,text,ts:Date.now()});
   }
 }
@@ -1994,6 +2157,13 @@ function renderTurtleRoom(){
   $('tWaitSection').classList.add('hidden');$('tPlaySection').classList.remove('hidden');
   $('tPuzzleTitle').textContent='📖 '+(tState.puzzle?tState.puzzle.title:'题目');
   $('tSurfaceText').textContent=tState.puzzle?tState.puzzle.surface:'';
+  if(tRole==='host'){
+    const ans=(tHostPuzzle&&tHostPuzzle.answer)||tCurrentAnswer||'';
+    $('tHostAnswerWrap').classList.remove('hidden');
+    $('tHostAnswerText').textContent=ans||'（未设置）';
+  }else{
+    $('tHostAnswerWrap').classList.add('hidden');
+  }
   $('tHintsWrap').innerHTML=(tState.hints||[]).map((h,i)=>`<div class="hint-item">💡 提示 ${i+1}：${escapeHtml(h)}</div>`).join('');
   if(tState.revealed){$('tAnswerWrap').classList.remove('hidden');$('tAnswerText').textContent=tState.answer||'';}
   else $('tAnswerWrap').classList.add('hidden');
@@ -2012,7 +2182,7 @@ renderRoomChat();
 updateVoiceButtons();
 
 window.addEventListener('pagehide',()=>{
-  if(voiceOn)stopVoice(true);
+  stopAllVoice(true);
   if(mqttClient&&mqttClient.connected&&topic&&myKey){
     try{mqttClient.publish(topic,JSON.stringify({type:'leave',sender:myKey,name:myName}),{qos:1});}catch(e){}
   }
