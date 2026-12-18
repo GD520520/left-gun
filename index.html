@@ -592,7 +592,7 @@
     <div class="settings-row volume-row">
       <div class="vol-head">
         <div class="settings-label">🎵 按键提示音音量</div>
-        <div class="vol-val" id="uiVolVal">80%</div>
+        <div class="vol-val" id="uiVolVal">100%</div>
       </div>
       <input type="range" id="uiVolSlider" class="vol-slider" min="0" max="100" step="1" value="80">
     </div>
@@ -996,7 +996,7 @@ function getMyVoiceName(){return currentMode==='roulette'?(myName||'玩家'):(tN
 function publishVoiceSignal(obj){
   const t=getVoiceTopic();
   if(!mqttClient||!t)return;
-  mqttClient.publish(t,JSON.stringify(Object.assign({fromVoice:true},obj)),{qos:1});
+  mqttClient.publish(t,JSON.stringify(Object.assign({fromVoice:true},obj)),{qos:0});
 }
 function getCurrentRoomPeers(){
   if(currentMode==='roulette'){
