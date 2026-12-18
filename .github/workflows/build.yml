@@ -26,9 +26,24 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
-      - name: Add VIBRATE permission
+      - name: Add permissions
         run: |
-          sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.VIBRATE" />|' android/app/src/main/AndroidManifest.xml
+          python3 - <<'EOF'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          add = []
+          for perm in [
+              'android.permission.INTERNET',
+              'android.permission.VIBRATE',
+              'android.permission.RECORD_AUDIO',
+              'android.permission.MODIFY_AUDIO_SETTINGS'
+          ]:
+              if perm not in s:
+                  add.append(f'    <uses-permission android:name="{perm}" />')
+          if add:
+              s = s.replace('<application', '\n'.join(add) + '\n    <application', 1)
+              open(p, 'w', encoding='utf-8').write(s)
+          EOF
 
       - name: Build APK
         run: |
